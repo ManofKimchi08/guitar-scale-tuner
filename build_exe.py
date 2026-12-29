@@ -21,6 +21,7 @@ def build():
         "--add-data", "src;src",
         "--add-data", "favicon.ico;.",
         "--add-data", "favicon.png;.",
+        "--collect-all", "pedalboard",
         "GuitarScaleTuner.py"
     ]
 

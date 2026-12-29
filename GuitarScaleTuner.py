@@ -19,6 +19,7 @@ if sys.stderr is None:
 
 from run_https_server import run_server
 from asio_server import audio_broadcaster
+from vst_host import VSTHostManager
 
 def main():
     bound_event = threading.Event()
@@ -43,29 +44,43 @@ def main():
         except Exception:
             pass
 
-    # 3. Run ASIO WebSocket Audio Engine with auto-restart resilience & circuit breaker
-    crash_timestamps = []
-    while True:
-        try:
-            asyncio.run(audio_broadcaster(
-                device_idx=None,
-                host="127.0.0.1",
-                port=8765,
-                sample_rate=44100,
-                buffer_size=8192,
-                sens_thr=0.012
-            ))
-        except KeyboardInterrupt:
-            break
-        except Exception as e:
-            now = time.time()
-            crash_timestamps = [t for t in crash_timestamps if now - t < 15.0]
-            crash_timestamps.append(now)
-            if len(crash_timestamps) >= 5:
-                print(f"[FATAL] ASIO Engine crashed 5 times within 15s (Port 8765 in use or fatal driver error): {e}")
+    # 3. Run ASIO WebSocket Audio Engine on daemon thread; keep main thread free for VST3 UI loop
+    vst_manager = VSTHostManager()
+    stop_event = threading.Event()
+
+    def _run_asio_loop():
+        crash_timestamps = []
+        while not stop_event.is_set():
+            try:
+                asyncio.run(audio_broadcaster(
+                    device_idx=None,
+                    host="127.0.0.1",
+                    port=8765,
+                    sample_rate=44100,
+                    buffer_size=8192,
+                    sens_thr=0.012,
+                    vst_manager=vst_manager
+                ))
+            except KeyboardInterrupt:
                 break
-            print(f"[ERROR] ASIO Engine crashed, restarting in 1s: {e}")
-            time.sleep(1)
+            except Exception as e:
+                now = time.time()
+                crash_timestamps = [t for t in crash_timestamps if now - t < 15.0]
+                crash_timestamps.append(now)
+                if len(crash_timestamps) >= 5:
+                    print(f"[FATAL] ASIO Engine crashed 5 times within 15s (Port 8765 in use or fatal driver error): {e}")
+                    break
+                print(f"[ERROR] ASIO Engine crashed, restarting in 1s: {e}")
+                time.sleep(1)
+        stop_event.set()
+
+    asio_thread = threading.Thread(target=_run_asio_loop, daemon=True)
+    asio_thread.start()
+
+    try:
+        vst_manager.run_main_thread_loop(stop_event)
+    except KeyboardInterrupt:
+        stop_event.set()
 
 if __name__ == "__main__":
     main()

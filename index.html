@@ -6,12 +6,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' ws://127.0.0.1:8765 ws://localhost:8765; object-src 'none'; base-uri 'self'; form-action 'none';">
   <meta name="referrer" content="no-referrer">
-  <title>Scales, heard. 🎸</title>
+  <title>Scales, heard.</title>
   <meta name="description" content="Fretboard scale guide with live guitar & bass pitch recognition.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;500;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="src/favicon.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
@@ -23,23 +23,35 @@
 <body>
   <div class="wrap">
 
-    <!-- Studio Minimal Top Bar -->
-    <header class="studio-header">
-      <div class="brand">
-        <h1>Scales, <i>heard.</i></h1>
-        <div class="power">
-          <div class="led" id="led"></div>
-          <span id="powerTxt">OFF</span>
+    <!-- ======================================================== -->
+    <!-- UNIFIED TOP STUDIO BAR (Monochrome Chrome + Line Icons)  -->
+    <!-- ======================================================== -->
+    <header class="studio-header rf-topbar">
+      <div class="rf-brand-cluster">
+        <div class="brand">
+          <svg class="rf-logo-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 12h3l2.5-6 4 12 3.5-9 2.5 3H22"/>
+          </svg>
+          <h1>Scales, <i>heard.</i></h1>
         </div>
-      </div>
 
-      <div class="studio-actions">
-        <!-- 4-Way Neck Wood & Studio Theme Switcher -->
-        <div class="neck-theme-bar" id="neckThemeBar" title="Fretboard Wood & Theme">
-          <button type="button" class="neck-theme-btn active" data-wood="ebony">🌑 Carbon</button>
-          <button type="button" class="neck-theme-btn" data-wood="rosewood">🔥 Rosewood</button>
-          <button type="button" class="neck-theme-btn" data-wood="maple">☀️ Maple</button>
-          <button type="button" class="neck-theme-btn" data-wood="cyber">⚡ Synth</button>
+        <!-- Integrated Live Pitch Readout Pill -->
+        <div class="rf-pitch-pill" id="hudUnifiedBar">
+          <div class="led" id="led" title="Audio Engine Status"></div>
+          <span id="powerTxt" class="sr-only">OFF</span>
+          <div class="big-note" id="bigNote">––</div>
+          <div class="rf-pitch-meta">
+            <span class="deg-tag" id="degTxt"></span>
+            <span class="hud-inline-cents" id="hudInlineCents"></span>
+            <span class="hz-tag" id="hz"></span>
+            <span class="prompt-text" id="prompt" data-i18n="promptPlay">Play your guitar</span>
+          </div>
+          <div class="meter uni-meter" title="Pitch Cents Tuning">
+            <div class="c"></div>
+            <div class="needle" id="needle"></div>
+          </div>
+          <div class="verdict idle" id="verdict" data-i18n="verdictIdle">Idle</div>
+          <div id="chordQuizInfo" style="display: none;" class="chord-quiz-hint"></div>
         </div>
 
         <!-- Dynamic Quiz Stats Pill -->
@@ -48,152 +60,96 @@
           <span class="stat-divider">/</span>
           <span class="stat-item"><b id="streakEl">0</b> <small data-i18n="statStreak">Streak</small></span>
         </div>
+      </div>
 
-        <button id="startBtn" class="btn-primary-action">▶ Start mic</button>
+      <!-- Center Mode & Display Label Segmented Controls -->
+      <div class="rf-center-segs">
+        <div class="chip-toggle three-way uni-mode-toggle" id="modeToggle">
+          <div class="chip-slider" id="modeHandler"></div>
+          <button type="button" class="chip-btn active" id="togglePractice" data-i18n="modePractice">연습</button>
+          <button type="button" class="chip-btn" id="toggleQuiz" data-i18n="modeQuiz">퀴즈</button>
+          <button type="button" class="chip-btn" id="toggleRhythm" data-i18n="modeRhythm">리듬</button>
+        </div>
+
+        <div class="chip-toggle three-way uni-label-toggle" id="labelToggle">
+          <div class="chip-slider" id="labelHandler"></div>
+          <button type="button" class="chip-btn active" id="toggleName" data-i18n="labelName">음이름</button>
+          <button type="button" class="chip-btn" id="toggleDeg" data-i18n="labelDegree">도수</button>
+          <button type="button" class="chip-btn" id="toggleFinger" data-i18n="labelFinger">운지</button>
+        </div>
+      </div>
+
+      <!-- Right System & Audio Actions -->
+      <div class="studio-actions rf-sys-actions">
         <div class="compact-field asio-device-field-wrap" id="asioFieldWrap">
           <select id="deviceSel" class="compact-select">
-            <option value="asio_ws">⚡ ASIO (Python Server)</option>
-            <option value="mic_default">🎙️ Browser Mic / Audio Interface</option>
+            <option value="asio_ws">ASIO (Python Server)</option>
+            <option value="mic_default">Browser Mic / Audio Interface</option>
           </select>
           <button type="button" id="asioStatusBadge" class="asio-status-pill is-warn" title="ASIO 연결 상태 및 드라이버/브릿지 설정">
             <span class="asio-status-dot"></span>
-            <span id="asioStatusTxt">ASIO 확인</span>
+            <span id="asioStatusTxt">ASIO</span>
           </button>
         </div>
-        <select id="langSel" class="compact-select lang-select"></select>
 
-        <!-- Prominent Settings Drawer Trigger Button -->
+        <button type="button" id="vstAmpTopBtn" class="vst-amp-capsule is-off" aria-haspopup="dialog" aria-expanded="false" title="AMP / VST3 Signal Rack (Guitar Rig 7 / AmpliTube 5)">
+          <span class="vst-amp-dot"></span>
+          <span id="vstAmpTopTxt" class="vst-amp-label">AMP OFF</span>
+          <span class="vst-amp-caret">▾</span>
+        </button>
+
+        <button id="startBtn" class="btn-primary-action">Start mic</button>
+
         <button id="btnToggleSettings" class="btn-settings-prominent">
-          <span class="settings-gear">⚙️</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="6" x2="20" y2="6"/>
+            <line x1="4" y1="12" x2="20" y2="12"/>
+            <line x1="4" y1="18" x2="20" y2="18"/>
+            <circle cx="9" cy="6" r="2" fill="#181b22"/>
+            <circle cx="15" cy="12" r="2" fill="#181b22"/>
+            <circle cx="10" cy="18" r="2" fill="#181b22"/>
+          </svg>
           <span data-i18n="btnSettings">설정</span>
         </button>
       </div>
     </header>
 
     <!-- ======================================================== -->
-    <!-- 🎸 MAIN PRACTICE HUB (ALWAYS VISIBLE HERO SECTION)       -->
+    <!-- BORDERLESS OPEN-STAGE FRETBOARD HUB                      -->
     <!-- ======================================================== -->
     <main class="main-fretboard-hub">
-      
-      <!-- Top Control & Live Pitch HUD Grid -->
-      <div class="hud-grid">
-        <!-- Live Pitch Recognition HUD Card -->
-        <div class="panel hud-card">
-          <div class="hud-header">
-            <span class="hud-badge" data-i18n="cardRecognition">LIVE RECOGNITION</span>
-            <div class="verdict idle" id="verdict" data-i18n="verdictIdle">Idle</div>
-          </div>
+      <div class="fretboard-card" id="fretboardCard">
 
-          <div class="hud-main-display">
-            <div class="hud-left-note">
-              <div class="big-note" id="bigNote">––</div>
-              <div class="note-meta">
-                <div class="deg-tag" id="degTxt"></div>
-                <div class="hz-tag" id="hz"></div>
-              </div>
+        <!-- Guided 10-Min Daily Routine & Course Mission Dock -->
+        <div class="routine-arena-dock" id="routineArenaDock" style="display: none;">
+          <div class="routine-header-row" id="routineHeaderRow">
+            <div class="routine-course-wrap">
+              <span class="routine-kicker" data-i18n="btnRoutine">오늘의 루틴</span>
+              <select id="routineCourseSel" class="select-styled"></select>
             </div>
-
-            <!-- Arc Strobe Pitch Gauge (Proposal 2 + 5) -->
-            <div class="hud-arc-box" id="hudArcBox">
-              <svg viewBox="0 0 116 74" class="hud-arc-svg" id="hudArcSvg">
-                <path d="M 14 52 A 44 44 0 0 1 102 52" fill="none" stroke="#26262c" stroke-width="7" stroke-linecap="round"/>
-                <path id="hudArcSweetSpot" d="M 46 9.5 A 44 44 0 0 1 70 9.5" fill="none" stroke="rgba(34, 197, 94, 0.45)" stroke-width="7" stroke-linecap="round"/>
-                <line id="hudArcNeedle" x1="58" y1="52" x2="58" y2="12" stroke="#e4e4e7" stroke-width="2.6" stroke-linecap="round"/>
-                <circle id="hudArcPivot" cx="58" cy="52" r="4.2" fill="#e4e4e7"/>
-                <text id="hudArcCents" x="58" y="69" text-anchor="middle" fill="#a1a1aa" font-size="10.5" font-weight="800" font-family="IBM Plex Mono, monospace">0¢</text>
-              </svg>
-            </div>
-
-            <div class="hud-right-meter">
-              <div class="prompt-text" id="prompt" data-i18n="promptPlay">Play your guitar</div>
-              <div class="meter">
-                <div class="c"></div>
-                <div class="needle" id="needle"></div>
-              </div>
-              <div id="chordQuizInfo" style="display: none;" class="chord-quiz-hint"></div>
+            <div class="routine-meta-right">
+              <span id="routineTimerTxt" class="routine-timer-pill">10:00</span>
+              <span id="routineSummaryTxt" class="routine-summary-txt">0 / 4</span>
+              <button type="button" id="btnRoutineReset" class="btn-ghost-sm" data-i18n="btnRoutineReset">초기화</button>
+              <button type="button" id="btnCloseRoutine" class="btn-close-drawer" aria-label="Close">✕</button>
             </div>
           </div>
+          <div class="routine-mini-banner" id="routineMiniBanner" style="display: none;">
+            <span class="routine-mini-badge" id="routineMiniBadge">STAGE</span>
+            <strong id="routineMiniTitle"></strong>
+            <span id="routineMiniDesc" class="routine-mini-desc"></span>
+          </div>
+          <div class="routine-stage-grid" id="routineStageGrid"></div>
         </div>
 
-        <!-- Fretboard Options & Quick Controls Card -->
-        <div class="panel control-card">
-          <!-- Primary Selectors (Instrument / Key / Scale / Chord) -->
-          <div class="fretboard-selectors">
-            <div class="compact-field instr-field">
-              <small data-i18n="lblInstrument">Instrument</small>
-              <select id="instrSel" class="select-styled">
-                <option value="guitar" data-i18n="instrGuitar">🎸 6현 기타</option>
-                <option value="bass" data-i18n="instrBass">🎸 4현 베이스</option>
-              </select>
-            </div>
-            <div class="compact-field key-field">
-              <small data-i18n="lblKey">Key</small>
-              <select id="keySel" class="select-styled"></select>
-            </div>
-            <div class="compact-field scale-field" id="scaleField">
-              <small data-i18n="lblScale">Scale</small>
-              <select id="scaleSel" class="select-styled"></select>
-            </div>
-            <button id="btnCircleOfFifths" class="btn-ghost-sm" data-i18n="btnCircleOfFifths">⭕ 5도권 휠</button>
-
-            <div class="compact-field" id="chordTypeField" style="display: none;">
-              <small data-i18n="lblChord">Chord</small>
-              <select id="chordTypeSel" class="select-styled">
-                <option value="major" data-i18n="chord_major">Major</option>
-                <option value="minor" data-i18n="chord_minor">Minor</option>
-                <option value="dom7" data-i18n="chord_dom7">7 (Dom)</option>
-                <option value="maj7" data-i18n="chord_maj7">maj7</option>
-                <option value="min7" data-i18n="chord_min7">min7</option>
-              </select>
-            </div>
-            <div class="compact-field" id="voicingField" style="display: none;">
-              <small data-i18n="lblVoicing">Voicing</small>
-              <select id="voicingSel" class="select-styled"></select>
-            </div>
-          </div>
-
-          <!-- Sleek Compact 4-Chip Toggle Controls -->
-          <div class="chip-toggle-grid">
-            <div class="chip-toggle three-way" id="modeToggle">
-              <div class="chip-slider" id="modeHandler"></div>
-              <button type="button" class="chip-btn active" id="togglePractice" data-i18n="modePractice">연습</button>
-              <button type="button" class="chip-btn" id="toggleQuiz" data-i18n="modeQuiz">퀴즈</button>
-              <button type="button" class="chip-btn" id="toggleRhythm" data-i18n="modeRhythm">🎮 리듬</button>
-            </div>
-
-            <div class="chip-toggle" id="guideToggle">
-              <div class="chip-slider" id="guideHandler"></div>
-              <button type="button" class="chip-btn active" id="toggleScale" data-i18n="guideScale">스케일</button>
-              <button type="button" class="chip-btn" id="toggleChord" data-i18n="guideChord">코드</button>
-            </div>
-
-            <div class="chip-toggle three-way" id="labelToggle">
-              <div class="chip-slider" id="labelHandler"></div>
-              <button type="button" class="chip-btn active" id="toggleName" data-i18n="labelName">음이름</button>
-              <button type="button" class="chip-btn" id="toggleDeg" data-i18n="labelDegree">도수</button>
-              <button type="button" class="chip-btn" id="toggleFinger" data-i18n="labelFinger">🖐️ 운지</button>
-            </div>
-
-            <div class="chip-toggle" id="handToggle">
-              <div class="chip-slider" id="handHandler"></div>
-              <button type="button" class="chip-btn active" id="toggleLeft" data-i18n="handLeft">오른손잡이</button>
-              <button type="button" class="chip-btn" id="toggleRight" data-i18n="handRight">왼손잡이</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Hero Fretboard Card (Unified Practice / Quiz / On-Fretboard Rhythm Trainer) -->
-      <div class="panel fretboard-card" id="fretboardCard">
-        <!-- Integrated On-Fretboard Rhythm Header Dock (Proposal 5 Hybrid) -->
+        <!-- Integrated On-Fretboard Rhythm Header Dock -->
         <div class="rhythm-arena-dock" id="rhythmGamePanel" style="display: none;">
           <div class="rhythm-top-bar">
             <div class="rhythm-title-wrap">
-              <span class="rhythm-badge" data-i18n="rhythmTitle">🎮 리듬 & 지판·운지 트레이너</span>
-              <span class="rhythm-sub" id="rhythmSubHint" data-i18n="subRhythm">지판 위 수축 링과 리듬 구슬(Orb)이 닿는 순간 목표 프렛과 손가락(1~4)으로 연주하세요.</span>
+              <span class="rhythm-badge" data-i18n="rhythmTitle">리듬 & 지판·운지 트레이너</span>
+              <span class="rhythm-sub" id="rhythmSubHint" data-i18n="subRhythm">지판 위 수축 링과 리듬 구슬이 닿는 순간 목표 프렛과 손가락(1~4)으로 연주하세요.</span>
             </div>
 
-            <!-- Integrated Time Signature Emblem & Live Beat LED Strip -->
             <div class="rhythm-beat-strip" id="rhythmBeatStrip">
               <div class="rhythm-meter-emblem" id="rhythmMeterEmblem">
                 <span class="meter-num" id="rhythmMeterNum">4</span>
@@ -219,7 +175,6 @@
             </div>
           </div>
 
-          <!-- Rhythm Trainer Controls -->
           <div class="rhythm-controls-bar">
             <div class="compact-field">
               <small data-i18n="lblRhythmBox">프렛 박스 (포지션)</small>
@@ -228,18 +183,21 @@
                 <option value="box1" selected data-i18n="box_1">Box 1 (5~8프렛)</option>
                 <option value="box2" data-i18n="box_2">Box 2 (7~10프렛)</option>
                 <option value="box3" data-i18n="box_3">Box 3 (9~12프렛)</option>
-                <option value="high" data-i18n="box_high">하이 포지션 (12~15프렛)</option>
-                <option value="full" data-i18n="box_full">전체 지판 (0~12프렛)</option>
+                <option value="high" data-i18n="box_high">하이 포지션 (12~16프렛)</option>
+                <option value="oct" data-i18n="box_oct">하이 옥타브 (17~24프렛)</option>
+                <option value="full" data-i18n="box_full">전체 지판 (0~24프렛)</option>
               </select>
             </div>
 
             <div class="compact-field">
               <small data-i18n="lblRhythmDrill">연습 시퀀스</small>
               <select id="rhythmDrillSel" class="select-styled">
-                <option value="run" selected data-i18n="drill_run">📈 상·하행 스케일 런</option>
-                <option value="seq" data-i18n="drill_seq">🔀 3연음·인터벌 시퀀스</option>
-                <option value="chord" data-i18n="drill_chord">🎯 루트 & 코드톤 타겟</option>
-                <option value="random" data-i18n="drill_random">🎲 랜덤 초견 (Sight-Read)</option>
+                <option value="run" selected data-i18n="drill_run">상·하행 스케일 런</option>
+                <option value="seq" data-i18n="drill_seq">3연음·인터벌 시퀀스</option>
+                <option value="chord" data-i18n="drill_chord">루트 & 코드톤 타겟</option>
+                <option value="spider" data-i18n="drill_spider">스파이더 크로매틱 (1-2-3-4)</option>
+                <option value="diagonal" data-i18n="drill_diagonal">대각선 포지션 연결 (Highway)</option>
+                <option value="random" data-i18n="drill_random">랜덤 초견 (Sight-Read)</option>
               </select>
             </div>
 
@@ -259,17 +217,17 @@
             <div class="compact-field">
               <small data-i18n="lblRhythmSubdiv">음표 분할·리듬</small>
               <select id="rhythmSubdivSel" class="select-styled">
-                <option value="quarter" selected data-i18n="subdiv_quarter">♩ 4분음표 (정박 1x)</option>
-                <option value="eighth" data-i18n="subdiv_eighth">♪ 8분음표 (반박 2x)</option>
-                <option value="triplet" data-i18n="subdiv_triplet">🎶 8분 셋잇단음표 (Triplet 3x)</option>
-                <option value="sixteenth" data-i18n="subdiv_sixteenth">♬ 16분음표 (고속 4x)</option>
-                <option value="shuffle" data-i18n="subdiv_shuffle">🎷 블루스 셔플 (Swing 2:1)</option>
-                <option value="dotted" data-i18n="subdiv_dotted">🎯 부점 리듬 (점8분+16분)</option>
-                <option value="gallop" data-i18n="subdiv_gallop">🐎 메탈 갤럽 (8분+16분×2)</option>
-                <option value="rev_gallop" data-i18n="subdiv_rev_gallop">🏇 리버스 갤럽 (16분×2+8분)</option>
-                <option value="tresillo" data-i18n="subdiv_tresillo">💃 라틴·팝 트레시요 (3-3-2)</option>
-                <option value="funk16" data-i18n="subdiv_funk16">🕺 펑크 16비트 싱코페이션</option>
-                <option value="riff" data-i18n="subdiv_riff">⚡ 록 싱코페이션 리프</option>
+                <option value="quarter" selected data-i18n="subdiv_quarter">4분음표 (정박 1x)</option>
+                <option value="eighth" data-i18n="subdiv_eighth">8분음표 (반박 2x)</option>
+                <option value="triplet" data-i18n="subdiv_triplet">8분 셋잇단음표 (Triplet 3x)</option>
+                <option value="sixteenth" data-i18n="subdiv_sixteenth">16분음표 (고속 4x)</option>
+                <option value="shuffle" data-i18n="subdiv_shuffle">블루스 셔플 (Swing 2:1)</option>
+                <option value="dotted" data-i18n="subdiv_dotted">부점 리듬 (점8분+16분)</option>
+                <option value="gallop" data-i18n="subdiv_gallop">메탈 갤럽 (8분+16분×2)</option>
+                <option value="rev_gallop" data-i18n="subdiv_rev_gallop">리버스 갤럽 (16분×2+8분)</option>
+                <option value="tresillo" data-i18n="subdiv_tresillo">라틴·팝 트레시요 (3-3-2)</option>
+                <option value="funk16" data-i18n="subdiv_funk16">펑크 16비트 싱코페이션</option>
+                <option value="riff" data-i18n="subdiv_riff">록 싱코페이션 리프</option>
               </select>
             </div>
 
@@ -293,27 +251,25 @@
               <input type="range" id="rhythmLatency" min="0" max="140" value="40" step="5">
             </div>
 
-            <button id="btnRhythmToggle" class="btn-primary-action" data-i18n="btnRhythmStart">▶ 게임 시작</button>
+            <button id="btnRhythmToggle" class="btn-primary-action" data-i18n="btnRhythmStart">게임 시작</button>
           </div>
 
-          <!-- Live Finger Indicator Bar + Slim Progress Track -->
           <div class="finger-guide-bar" id="fingerGuideBar">
-            <div class="finger-pill f0" data-finger="0"><span data-i18n="finger_0">⓪ 개방현</span></div>
-            <div class="finger-pill f1" data-finger="1"><span data-i18n="finger_1">① 검지</span></div>
-            <div class="finger-pill f2" data-finger="2"><span data-i18n="finger_2">② 중지</span></div>
-            <div class="finger-pill f3" data-finger="3"><span data-i18n="finger_3">③ 약지</span></div>
-            <div class="finger-pill f4" data-finger="4"><span data-i18n="finger_4">④ 소지</span></div>
-            <div class="rhythm-judge-banner" id="rhythmJudgeBanner" data-i18n="rhythmReady">▶ 게임 시작을 누르면 카운트인 후 지판 위에서 리듬 구슬이 출발합니다</div>
+            <div class="finger-pill f0" data-finger="0"><span data-i18n="finger_0">0 개방현</span></div>
+            <div class="finger-pill f1" data-finger="1"><span data-i18n="finger_1">1 검지</span></div>
+            <div class="finger-pill f2" data-finger="2"><span data-i18n="finger_2">2 중지</span></div>
+            <div class="finger-pill f3" data-finger="3"><span data-i18n="finger_3">3 약지</span></div>
+            <div class="finger-pill f4" data-finger="4"><span data-i18n="finger_4">4 소지</span></div>
+            <div class="rhythm-judge-banner" id="rhythmJudgeBanner" data-i18n="rhythmReady">게임 시작을 누르면 카운트인 후 노트가 출발합니다</div>
           </div>
 
           <div class="rhythm-progress-track">
             <div class="rhythm-progress-bar" id="rhythmProgressBar"></div>
           </div>
 
-          <!-- Session Result Scorecard Overlay -->
           <div class="rhythm-result-box" id="rhythmResultBox" style="display: none;">
             <div class="rhythm-result-header">
-              <div class="rhythm-result-title" data-i18n="rhythmResultTitle">🏆 리듬 & 지판 트레이닝 성적표</div>
+              <div class="rhythm-result-title" data-i18n="rhythmResultTitle">리듬 & 지판 트레이닝 성적표</div>
               <div class="rhythm-rank-badge" id="rhythmRankBadge">S</div>
             </div>
             <div class="rhythm-result-grid">
@@ -339,403 +295,575 @@
               <strong id="resRhythmWeakTxt">–</strong>
             </div>
             <div class="rhythm-result-actions">
-              <button id="btnRhythmRetry" class="btn-primary-action" data-i18n="btnRhythmRetry">🔄 다시 도전</button>
+              <button id="btnRhythmRetry" class="btn-primary-action" data-i18n="btnRhythmRetry">다시 도전</button>
             </div>
           </div>
         </div>
 
-        <!-- 3D View Mode & Interactive Camera Bar (Proposal 4 Signature 3D Master) -->
-        <div class="fb-view3d-toolbar" id="fbViewBar">
-          <div class="fb-view3d-presets">
-            <button type="button" class="v3d-preset-btn" data-view3d="2d">📐 2D 평면</button>
-            <button type="button" class="v3d-preset-btn active" data-view3d="studio">🎸 3D Studio (38°)</button>
-            <button type="button" class="v3d-preset-btn" data-view3d="deep">🚀 Deep 3D (56°)</button>
-          </div>
-          <div class="fb-view3d-zoom" title="마우스 휠 또는 슬라이더로 지판 확대/축소 (50% ~ 250%)">
-            <button type="button" class="v3d-zoom-btn" id="btnZoomOut" title="축소 (Zoom Out)">−</button>
-            <input type="range" class="v3d-zoom-slider" id="fbZoomSlider" min="50" max="250" step="5" value="100">
-            <button type="button" class="v3d-zoom-btn" id="btnZoomIn" title="확대 (Zoom In)">+</button>
-            <span class="v3d-zoom-val" id="fbZoomVal">100%</span>
-          </div>
-          <div class="fb-view3d-meta">
+        <!-- Whisper-Quiet 1-Line Floating Camera Capsule & Clean-HUD Toggle -->
+        <div class="rf-stage-overlay-bar" id="fbViewBar">
+          <div class="rf-cam-left">
+            <div class="rf-cam-capsule">
+              <div class="fb-view3d-presets">
+                <button type="button" class="v3d-preset-btn" data-view3d="2d" data-i18n="cam2d">2D</button>
+                <button type="button" class="v3d-preset-btn" data-view3d="player" data-i18n="camPlayer">연주자 28°</button>
+                <button type="button" class="v3d-preset-btn active" data-view3d="studio" data-i18n="camStudio">3D Studio</button>
+                <button type="button" class="v3d-preset-btn" data-view3d="deep" data-i18n="camDeep">측면 56°</button>
+              </div>
+              <span class="rf-cam-sep"></span>
+              <div class="fb-view3d-zoom" title="마우스 휠로 지판 확대/축소 (50% ~ 250%)">
+                <button type="button" class="v3d-zoom-btn" id="btnZoomOut" title="축소 (Zoom Out)">−</button>
+                <input type="range" class="v3d-zoom-slider sr-only" id="fbZoomSlider" min="50" max="250" step="5" value="100">
+                <span class="v3d-zoom-val" id="fbZoomVal">100%</span>
+                <button type="button" class="v3d-zoom-btn" id="btnZoomIn" title="확대 (Zoom In)">+</button>
+              </div>
+              <button type="button" class="v3d-reset-btn" id="btnResetCam3d" title="시점 및 확대 초기화">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+                  <polyline points="3 3 3 8 8 8"/>
+                </svg>
+              </button>
+            </div>
+            <!-- Auto-fading camera telemetry shown only while actively orbiting/zooming -->
             <span class="v3d-cam-readout" id="fbCamReadout">PITCH 38° · YAW +12° · 100%</span>
-            <button type="button" class="v3d-reset-btn" id="btnResetCam3d" title="시점 및 확대 초기화">↺ 시점 리셋</button>
-            <span class="v3d-drag-hint">🖱️ 드래그: 회전(±80°) · 휠: 확대/축소 · Shift+드래그: 이동</span>
+          </div>
+
+          <div id="liveJamStagePill" class="rf-live-jam-pill" style="display: none;">
+            <span class="jam-live-dot"></span>
+            <strong id="liveJamChordTxt">––</strong>
+            <span id="liveJamNextTxt" class="jam-next-txt"></span>
+            <span id="liveJamGuideTxt" class="jam-guide-txt"></span>
+            <span id="liveJamBarTxt" class="jam-bar-txt">1/4</span>
+            <button type="button" id="btnStopJamInline" class="jam-inline-stop" title="Stop Backing Jam">■</button>
+          </div>
+
+          <div class="rf-stage-right-pills">
+            <div class="stage-wood-capsule" id="stageBodyCapsule" role="group" aria-label="Guitar Body Model">
+              <button type="button" class="stage-wood-btn stage-body-btn active" data-gbody="electric" data-i18n="bodyElectric">Strat</button>
+              <button type="button" class="stage-wood-btn stage-body-btn" data-gbody="acoustic" data-i18n="bodyAcoustic">Acoustic</button>
+            </div>
+
+            <div class="stage-wood-capsule" id="stageWoodCapsule" role="group" aria-label="Fretboard Wood">
+              <button type="button" class="stage-wood-btn active" data-wood="ebony" data-i18n="woodEbony">Ebony</button>
+              <button type="button" class="stage-wood-btn" data-wood="maple" data-i18n="woodMaple">Maple</button>
+            </div>
+
+            <button type="button" id="btnToggleRoutine" class="rf-coach-toggle-pill rf-routine-pill" title="오늘의 10분 루틴 및 단계별 코스">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 11l3 3L22 4"/>
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+              </svg>
+              <span data-i18n="btnRoutine">오늘의 루틴</span>
+              <span id="routineProgressBadge" class="rf-routine-badge">0/4</span>
+            </button>
+
+            <button type="button" id="btnHandOpacity" class="rf-coach-toggle-pill" title="3D 손가락 투명도 전환 (클릭: 60% → 30% → OFF → 100%)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 11V6a2 2 0 0 0-4 0v4"/>
+                <path d="M14 10V4a2 2 0 0 0-4 0v6"/>
+                <path d="M10 10.5V6a2 2 0 0 0-4 0v8"/>
+                <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-5.9-2.4L3.4 16.8a1.8 1.8 0 0 1 2.5-2.5L8 16"/>
+              </svg>
+              <span id="handOpacityBtnTxt">손: 60%</span>
+            </button>
+
+            <button type="button" id="btnToggleCoachHud" class="rf-coach-toggle-pill" title="지판 위 보조 코칭 배지(엄지·아치·손 포지션) 표시 전환">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/>
+                <circle cx="12" cy="12" r="2.5"/>
+              </svg>
+              <span id="coachHudTxt" data-i18n="coachHudClean">코칭 라벨: 간결</span>
+            </button>
           </div>
         </div>
 
+        <!-- Open-Stage 3D Fretboard Canvas (WebGL2 Opaque Hand + SVG Hit/Rhythm Overlay) -->
         <div class="fretboard-wrap" id="fretboardWrap">
-          <svg id="fb" viewBox="0 0 1060 430" preserveAspectRatio="xMidYMid meet"></svg>
-          <svg id="theoryCalloutSvg" class="theory-callout-svg" aria-hidden="true"></svg>
+          <div class="fretboard-stage-inner" id="fretboardStageInner">
+            <canvas id="fb3dGl" class="fb3d-gl-canvas" aria-hidden="true"></canvas>
+            <canvas id="fb3dHud" class="fb3d-hud-canvas" aria-hidden="true"></canvas>
+            <svg id="fb" viewBox="0 0 1060 430" preserveAspectRatio="xMidYMid meet"></svg>
+            <svg id="theoryCalloutSvg" class="theory-callout-svg" aria-hidden="true"></svg>
+          </div>
           <div id="theoryCalloutCard" class="theory-callout-card" style="display: none;"></div>
-        </div>
-        
-        <!-- Legend Bar -->
-        <div class="legend">
-          <span><i class="d-root"></i><span data-i18n="legendRoot">Root</span></span>
-          <span><i class="d-tone"></i><span data-i18n="legendTone">Scale tone</span></span>
-          <span><i class="d-hit"></i><span data-i18n="legendPlayed">Played note</span></span>
+          <div class="legend floating-fb-legend">
+            <span><i class="d-root"></i><span data-i18n="legendRoot">Root</span></span>
+            <span><i class="d-tone"></i><span id="legendToneTxt" data-i18n="legendTone">Scale tone</span></span>
+            <span id="legendJamWrap" style="display: none;"><i class="d-jam-guide"></i><span data-i18n="legendJamGuide">코드 가이드톤(3·7도)</span></span>
+            <span><i class="d-hit"></i><span data-i18n="legendPlayed">Played note</span></span>
+          </div>
         </div>
 
-        <!-- Hybrid Live Theory Coach Ribbon & 3-Card Deep-Dive Drawer (4안 + 2안 Toggle) -->
-        <section id="theoryCoachSection" class="theory-coach-section" aria-label="Music Theory Coach">
-          <div id="theoryLiveRibbon" class="theory-live-ribbon">
-            <div class="theory-ribbon-main">
-              <span class="theory-badge-sm" id="theoryRibbonBadge">🎓 LIVE 이론 코치</span>
-              <strong class="theory-ribbon-title" id="theoryRibbonTitle">A Minor Pentatonic</strong>
-              <div class="theory-pills-row inline" id="theoryRibbonPills"></div>
-              <span class="theory-ribbon-insight" id="theoryRibbonInsight"></span>
+        <!-- ======================================================== -->
+        <!-- MATTE FLOATING BOTTOM HARMONY & THEORY DOCK              -->
+        <!-- ======================================================== -->
+        <div class="harmony-console-shell" id="harmonyConsoleShell">
+          <div class="hc-main-row">
+            <div class="hc-left-harmony">
+              <div class="chip-toggle three-way hc-guide-toggle" id="guideToggle">
+                <div class="chip-slider" id="guideHandler"></div>
+                <button type="button" class="chip-btn active" id="toggleScale" data-i18n="guideScale">스케일</button>
+                <button type="button" class="chip-btn" id="toggleChord" data-i18n="guideChord">코드</button>
+                <button type="button" class="chip-btn" id="toggleLick" data-i18n="guideLick">릭</button>
+              </div>
+
+              <span class="hc-divider"></span>
+
+              <div class="hc-inline-field">
+                <small data-i18n="lblKeyShort">KEY</small>
+                <select id="keySel" class="hc-select"></select>
+              </div>
+
+              <div class="hc-inline-field" id="scaleField">
+                <small data-i18n="lblScaleShort">SCALE</small>
+                <select id="scaleSel" class="hc-select"></select>
+              </div>
+
+              <button type="button" id="btnCircleOfFifths" class="hc-cof-btn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"/>
+                  <circle cx="12" cy="12" r="3.5"/>
+                </svg>
+                <span data-i18n="btnCircleOfFifths">5도권</span>
+              </button>
+
+              <!-- Inline Position Pills right inside primary row for ultra-clean 2-line Scale Dock -->
+              <span class="hc-divider" id="hcPosDivider"></span>
+              <div class="hc-chip-row" id="practiceBoxBar">
+                <button type="button" class="hc-pos-chip" data-pbox="all" data-i18n="pbox_all">전체</button>
+                <button type="button" class="hc-pos-chip" data-pbox="open" data-i18n="pbox_open">오픈</button>
+                <button type="button" class="hc-pos-chip active" data-pbox="box1" data-i18n="pbox_box1">Box 1</button>
+                <button type="button" class="hc-pos-chip" data-pbox="box2" data-i18n="pbox_box2">Box 2</button>
+                <button type="button" class="hc-pos-chip" data-pbox="box3" data-i18n="pbox_box3">Box 3</button>
+                <button type="button" class="hc-pos-chip" data-pbox="high" data-i18n="pbox_high">Box 4</button>
+                <button type="button" class="hc-pos-chip" data-pbox="oct" data-i18n="pbox_oct">Box 5</button>
+                <button type="button" class="hc-pos-chip" data-pbox="diag" data-i18n="pbox_diag">대각선</button>
+              </div>
+
+              <div class="hc-inline-field hc-chord-accent" id="chordTypeField" style="display: none;">
+                <small data-i18n="lblChordShort">CHORD</small>
+                <select id="chordTypeSel" class="hc-select"></select>
+              </div>
+
+              <div class="hc-inline-field hc-chord-accent" id="voicingField" style="display: none;">
+                <small data-i18n="lblVoicingShort">VOICING</small>
+                <select id="voicingSel" class="hc-select"></select>
+              </div>
+
+              <div class="hc-inline-field" id="lickStyleField" style="display: none;">
+                <small data-i18n="lblStyleShort">STYLE</small>
+                <select id="lickStyleSel" class="hc-select"></select>
+              </div>
+
+              <div class="hc-inline-field" id="lickSelectField" style="display: none;">
+                <small data-i18n="lblLickShort">LICK</small>
+                <select id="lickSel" class="hc-select"></select>
+              </div>
+
+              <div class="hc-inline-field" id="lickTempoField" style="display: none;">
+                <small>BPM</small>
+                <select id="lickTempoSel" class="hc-select">
+                  <option value="68">68</option>
+                  <option value="84" selected>84</option>
+                  <option value="100">100</option>
+                  <option value="116">116</option>
+                </select>
+              </div>
             </div>
-            <div class="theory-ribbon-actions">
-              <button type="button" id="btnTheoryCalloutToggle" class="theory-ctrl-btn is-active">💬 말풍선 ON</button>
-              <button type="button" id="btnTheoryDeepToggle" class="theory-ctrl-btn primary">📖 이론 자세히 보기 ▾</button>
+
+            <div class="hc-right-actions">
+              <button type="button" id="btnLickChallenge" class="hc-challenge-btn" style="display: none;">
+                <span id="lickChallengeIcon" class="hc-demo-icon">●</span>
+                <span id="lickChallengeTxt" data-i18n="btnLickChallenge">따라 치기</span>
+              </button>
+              <button type="button" id="btnAutoDemo" class="hc-demo-btn">
+                <span id="autoDemoIcon" class="hc-demo-icon">▶</span>
+                <span id="autoDemoTxt" data-i18n="btnAutoDemoScale">시범 연주</span>
+              </button>
             </div>
           </div>
-          <div id="theoryDeepDrawer" class="theory-deep-drawer" style="display: none;">
-            <div class="theory-card" id="theoryCardFormula"></div>
-            <div class="theory-card is-highlight" id="theoryCardNote"></div>
-            <div class="theory-card" id="theoryCardChords"></div>
+
+          <!-- Chord Voicing / Signature Lick Tracker Sub-Row -->
+          <div class="hc-sub-row" id="hcSubRow" style="display: none;">
+            <div class="hc-chip-row" id="voicingQuickBar">
+              <span class="hc-pos-lbl" data-i18n="lblVoicingQuick">VOICING</span>
+              <div class="hc-chip-list" id="voicingQuickList"></div>
+            </div>
+            <div class="hc-lick-tracker" id="lickTrackerBar" style="display: none;">
+              <span class="lick-level-badge" id="lickLevelBadge">LV.1</span>
+              <div class="lick-step-list" id="lickStepList"></div>
+              <span class="lick-status-pill" id="lickChallengeStatus"></span>
+            </div>
           </div>
-        </section>
+
+          <!-- Docked Single-Line Theory Coach Footer & Expandable 3-Card Deep Drawer -->
+          <section id="theoryCoachSection" class="theory-coach-section" aria-label="Music Theory Coach">
+            <div id="theoryLiveRibbon" class="theory-live-ribbon">
+              <div class="theory-ribbon-main">
+                <span class="theory-badge-sm" id="theoryRibbonBadge">THEORY</span>
+                <strong class="theory-ribbon-title" id="theoryRibbonTitle">A Minor Pentatonic</strong>
+                <div class="theory-pills-row inline" id="theoryRibbonPills"></div>
+                <span class="theory-ribbon-insight" id="theoryRibbonInsight"></span>
+              </div>
+              <div class="theory-ribbon-actions">
+                <button type="button" id="btnTheoryCalloutToggle" class="theory-ctrl-btn is-active">말풍선 ON</button>
+                <button type="button" id="btnTheoryDeepToggle" class="theory-ctrl-btn primary">이론 상세 ▾</button>
+              </div>
+            </div>
+            <div id="theoryDeepDrawer" class="theory-deep-drawer" style="display: none;">
+              <div class="theory-card" id="theoryCardFormula"></div>
+              <div class="theory-card is-highlight" id="theoryCardNote"></div>
+              <div class="theory-card" id="theoryCardChords"></div>
+            </div>
+          </section>
+        </div>
       </div>
     </main>
 
     <!-- Global Error Toast -->
     <div class="err" id="err"></div>
-
-    <!-- Minimal About Note -->
-    <div class="studio-footer-note">
-      <span data-i18n="noteAsioTitle" class="note-bold">About ASIO.</span>
-      <span data-i18n="noteAsioBody">Audio is captured via Web Audio and pitch is detected with autocorrelation. Echo cancellation, noise suppression, and auto-gain are turned off automatically.</span>
-    </div>
   </div>
 
   <!-- ======================================================== -->
-  <!-- 📱 SLEEK RIGHT SIDE-DRAWER (MATCHING SCREENSHOT STYLE)    -->
+  <!-- 4-TAB ZERO-SCROLL STUDIO TOOLS & SETTINGS DRAWER         -->
   <!-- ======================================================== -->
   <div class="drawer-backdrop" id="sideDrawerBackdrop"></div>
 
   <aside class="side-drawer" id="sideDrawer">
-    <!-- Drawer Header -->
     <div class="drawer-header">
       <div class="drawer-title-box">
-        <span class="drawer-title" data-i18n="drawerTitle">⚙️ 설정 & 보조 도구</span>
-        <span class="drawer-sub" data-i18n="drawerSub">튜너, 잼 트랙, 레코더, 스케일 스캐너 및 오디오 세부 설정</span>
+        <span class="drawer-title" data-i18n="drawerTitle">스튜디오 도구 & 환경설정</span>
       </div>
-      <button id="btnCloseDrawer" class="btn-close-drawer">✕</button>
+      <button id="btnCloseDrawer" class="btn-close-drawer" aria-label="Close">✕</button>
     </div>
 
-    <!-- Drawer Accordion Body -->
+    <!-- 4-Tab Segmented Navigation -->
+    <div class="drawer-tabs" id="drawerTabs" role="tablist">
+      <button type="button" class="drawer-tab-btn" data-dtab="tuner" data-i18n="dtabTuner">튜너</button>
+      <button type="button" class="drawer-tab-btn" data-dtab="jam" data-i18n="dtabJam">잼 · 박자</button>
+      <button type="button" class="drawer-tab-btn" data-dtab="record" data-i18n="dtabRecord">녹음 · 스캔</button>
+      <button type="button" class="drawer-tab-btn active" data-dtab="settings" data-i18n="dtabSettings">환경설정</button>
+    </div>
+
     <div class="drawer-body">
-      <div class="accordion-stack">
 
-        <!-- ACCORDION 1: 6-STRING / 4-STRING TUNER & PITCH BENDING ANALYZER -->
-        <div class="accordion-item" id="accItemTuner">
-          <div class="accordion-header" data-target="accContentTuner">
-            <div class="acc-title-group">
-              <span class="acc-icon">🎯</span>
-              <span class="acc-title" data-i18n="accTuner">6줄 튜너 & 피치 궤적 분석기</span>
-            </div>
-            <span class="acc-chevron">▾</span>
+      <!-- TAB 1: TUNER & PITCH TRAJECTORY -->
+      <section class="drawer-tab-pane" id="dtabPane_tuner" data-pane="tuner" style="display: none;">
+        <div class="studio-tool-card" id="accItemTuner">
+          <div class="card-header">
+            <div class="card-h acc-title" data-i18n="accTuner">6줄 튜너 & 피치 궤적 분석기</div>
           </div>
-          
-          <div class="accordion-content" id="accContentTuner">
-            <div class="tuner-inner-grid">
-              <div class="tuner-layout" id="tunerLayout"></div>
-              
-              <div class="pitch-tracker-box">
-                <div class="tracker-header">
-                  <span data-i18n="cardPitchTracker">Pitch Trajectory & Bending Analyzer</span>
-                  <span class="stab-score"><span data-i18n="lblStabilityScore">Stability</span>: <b id="pitchStabilityVal">100%</b></span>
-                </div>
-                <canvas id="pitchCanvas" width="380" height="70"></canvas>
+          <div class="tuner-inner-grid" id="accContentTuner">
+            <div class="tuner-layout" id="tunerLayout"></div>
+            <div class="pitch-tracker-box">
+              <div class="tracker-header">
+                <span data-i18n="cardPitchTracker">Pitch Trajectory & Bending Analyzer</span>
+                <span class="stab-score"><span data-i18n="lblStabilityScore">Stability</span>: <b id="pitchStabilityVal">100%</b></span>
               </div>
+              <canvas id="pitchCanvas" width="380" height="70"></canvas>
             </div>
           </div>
         </div>
+      </section>
 
-        <!-- ACCORDION 2: BACKING TRACK JAM ASSISTANT & SPEED METRONOME -->
-        <div class="accordion-item" id="accItemJam">
-          <div class="accordion-header" data-target="accContentJam">
-            <div class="acc-title-group">
-              <span class="acc-icon">🎵</span>
-              <span class="acc-title" data-i18n="accJam">백킹 트랙 잼 어시스턴트 & 메트로놈</span>
+      <!-- TAB 2: BACKING JAM & SPEED METRONOME -->
+      <section class="drawer-tab-pane" id="dtabPane_jam" data-pane="jam" style="display: none;">
+        <div class="jam-metro-vertical" id="accContentJam">
+          <div class="studio-tool-card">
+            <div class="card-header">
+              <div class="card-h" data-i18n="cardJam">Backing Track Jam Assistant</div>
+              <div class="card-sub" data-i18n="subJam">Real-time backing track & chord target notes guide</div>
             </div>
-            <span class="acc-chevron">▾</span>
+
+            <div class="tool-controls">
+              <button id="btnJam" class="btn-primary-action" data-i18n="btnJamPlay">Play Jam Track</button>
+              <div class="compact-field">
+                <small>Progression</small>
+                <select id="jamProgSel" class="select-styled"></select>
+              </div>
+              <div class="compact-field bpm-field">
+                <small>BPM (<span id="jamBpmVal">100</span>)</small>
+                <input type="range" id="jamBpm" min="60" max="180" value="100" step="2">
+              </div>
+            </div>
+
+            <div id="jamStatusBox" class="jam-display-box">
+              <div class="jam-chord-section">
+                <span class="lbl-dim">CURRENT CHORD</span>
+                <span id="jamCurrentChord" class="chord-highlight">––</span>
+                <span id="jamGuideTonesTxt" class="jam-guide-sub"></span>
+              </div>
+              <span id="jamBarCounter" class="bar-tag">Bar 1/4</span>
+            </div>
           </div>
 
-          <div class="accordion-content" id="accContentJam">
-            <div class="jam-metro-vertical">
-              <!-- Backing Track Jam Card -->
-              <div class="studio-tool-card">
-                <div class="card-header">
-                  <div class="card-h" data-i18n="cardJam">Backing Track Jam Assistant</div>
-                  <div class="card-sub" data-i18n="subJam">Real-time backing track & chord target notes guide</div>
-                </div>
-                
-                <div class="tool-controls">
-                  <button id="btnJam" class="btn-primary-action" data-i18n="btnJamPlay">▶ Play Jam Track</button>
-                  <div class="compact-field">
-                    <small>Progression</small>
-                    <select id="jamProgSel" class="select-styled">
-                      <option value="pop">Pop/Rock (I - V - vi - IV)</option>
-                      <option value="jazz">Jazz (ii - V - I - VI)</option>
-                      <option value="blues">12-Bar Blues (I - IV - I - V)</option>
-                      <option value="sad">Pop Minor (i - VI - III - VII)</option>
-                    </select>
-                  </div>
-                  <div class="compact-field bpm-field">
-                    <small>BPM (<span id="jamBpmVal">100</span>)</small>
-                    <input type="range" id="jamBpm" min="60" max="180" value="100" step="2">
-                  </div>
-                </div>
+          <div class="studio-tool-card">
+            <div class="card-header">
+              <div class="card-h" data-i18n="cardMetronome">Smart Speed Trainer Metronome</div>
+              <div class="card-sub" data-i18n="subMetronome">Auto speed-up metronome for speed training</div>
+            </div>
 
-                <div id="jamStatusBox" class="jam-display-box">
-                  <div class="jam-chord-section">
-                    <span class="lbl-dim">CURRENT CHORD</span>
-                    <span id="jamCurrentChord" class="chord-highlight">––</span>
-                  </div>
-                  <span id="jamBarCounter" class="bar-tag">Bar 1/4</span>
-                </div>
+            <div class="tool-controls">
+              <button id="btnMetro" class="btn-primary-action" data-i18n="btnMetroStart">Metronome</button>
+              <div class="compact-field bpm-field">
+                <small>BPM (<span id="metroBpmVal">100</span>)</small>
+                <input type="range" id="metroBpm" min="40" max="240" value="100" step="2">
               </div>
+              <label class="auto-speed-check">
+                <input type="checkbox" id="metroAutoSpeed" checked>
+                <span data-i18n="lblAutoSpeed">Auto Speed-up (+5 BPM / 4 bars)</span>
+              </label>
+            </div>
 
-              <!-- Speed Trainer Metronome Card -->
-              <div class="studio-tool-card">
-                <div class="card-header">
-                  <div class="card-h" data-i18n="cardMetronome">Smart Speed Trainer Metronome</div>
-                  <div class="card-sub" data-i18n="subMetronome">Auto speed-up metronome for speed training</div>
-                </div>
-
-                <div class="tool-controls">
-                  <button id="btnMetro" class="btn-primary-action" data-i18n="btnMetroStart">▶ Metronome</button>
-                  <div class="compact-field bpm-field">
-                    <small>BPM (<span id="metroBpmVal">100</span>)</small>
-                    <input type="range" id="metroBpm" min="40" max="240" value="100" step="2">
-                  </div>
-                  <label class="auto-speed-check">
-                    <input type="checkbox" id="metroAutoSpeed" checked>
-                    <span data-i18n="lblAutoSpeed">Auto Speed-up (+5 BPM / 4 bars)</span>
-                  </label>
-                </div>
-
-                <div class="metro-dots-container" id="metroBeatDots">
-                  <div class="metro-dot"></div>
-                  <div class="metro-dot"></div>
-                  <div class="metro-dot"></div>
-                  <div class="metro-dot"></div>
-                </div>
-              </div>
+            <div class="metro-dots-container" id="metroBeatDots">
+              <div class="metro-dot"></div>
+              <div class="metro-dot"></div>
+              <div class="metro-dot"></div>
+              <div class="metro-dot"></div>
             </div>
           </div>
         </div>
+      </section>
 
-        <!-- ACCORDION 3: RECORDING STUDIO & SMART REPLAY -->
-        <div class="accordion-item" id="accItemRecorder">
-          <div class="accordion-header" data-target="accContentRecorder">
-            <div class="acc-title-group">
-              <span class="acc-icon">🎙️</span>
-              <span class="acc-title" data-i18n="accRecorder">레코딩 스튜디오 & 스마트 연주 복기</span>
+      <!-- TAB 3: RECORDING STUDIO & SCALE SCANNER -->
+      <section class="drawer-tab-pane" id="dtabPane_record" data-pane="record" style="display: none;">
+        <div class="jam-metro-vertical">
+          <div class="studio-tool-card" id="accContentRecorder">
+            <div class="card-header">
+              <div class="card-h" data-i18n="cardRecorder">Recording Studio</div>
+              <div class="card-sub" data-i18n="subRecorder">Record performance, save lossless WAV & sync timeline replay</div>
             </div>
-            <span class="acc-chevron">▾</span>
-          </div>
 
-          <div class="accordion-content" id="accContentRecorder">
-            <div class="studio-tool-card">
-              <div class="card-header">
-                <div class="card-h" data-i18n="cardRecorder">Recording Studio</div>
-                <div class="card-sub" data-i18n="subRecorder">Record performance, save lossless WAV & sync timeline replay</div>
+            <div class="rec-config-grid">
+              <div class="compact-field" style="flex: 1;">
+                <small>Recording Engine</small>
+                <select id="recModeSel" class="select-styled">
+                  <option value="browser" data-i18n="recModeBrowser">브라우저 즉석 녹음</option>
+                  <option value="asio" data-i18n="recModeAsio">ASIO 무손실 WAV 저장</option>
+                </select>
               </div>
 
-              <!-- Recording Configuration -->
-              <div class="rec-config-grid">
-                <div class="compact-field" style="flex: 1;">
-                  <small>Recording Engine</small>
-                  <select id="recModeSel" class="select-styled">
-                    <option value="browser" data-i18n="recModeBrowser">🎧 브라우저 즉석 녹음</option>
-                    <option value="asio" data-i18n="recModeAsio">⚡ ASIO 무손실 WAV 저장</option>
-                  </select>
-                </div>
+              <label class="auto-speed-check" style="margin-top: 18px;">
+                <input type="checkbox" id="recMixCheck" checked>
+                <span data-i18n="recSourceMix">반주(백킹+메트로놈) 믹싱</span>
+              </label>
+            </div>
 
-                <label class="auto-speed-check" style="margin-top: 18px;">
-                  <input type="checkbox" id="recMixCheck" checked>
-                  <span data-i18n="recSourceMix">반주(백킹+메트로놈) 믹싱</span>
-                </label>
+            <div class="rec-action-bar">
+              <button id="btnRecordToggle" class="btn-primary-action btn-record">
+                <span class="rec-dot-icon"></span>
+                <span id="btnRecordTxt" data-i18n="btnRecStart">REC 녹음 시작</span>
+              </button>
+              <div id="recTimerBadge" class="rec-timer-badge" style="display: none;">
+                <span class="pulse-dot"></span>
+                <span id="recTimerTxt">00:00</span>
+              </div>
+            </div>
+
+            <div id="asioRecNotice" class="rec-notice-box" style="display: none;">
+              <div class="rec-notice-body">
+                <strong data-i18n="recAsioSaved">ASIO 무손실 WAV 저장 완료</strong>
+                <small id="asioRecFileTxt" class="rec-filename"></small>
+              </div>
+            </div>
+
+            <div id="recResultsSection" class="rec-results-section" style="display: none;">
+              <audio id="recAudioPlayer" controls class="custom-audio-player"></audio>
+              <div class="rec-playback-btns">
+                <button id="btnDownloadWav" class="btn-ghost-sm" data-i18n="btnRecDownload">WAV 다운로드</button>
+                <button id="btnSyncReplay" class="btn-primary-action" data-i18n="btnReplaySync">지판 싱크 복기</button>
               </div>
 
-              <!-- Recording Action Controls -->
-              <div class="rec-action-bar">
-                <button id="btnRecordToggle" class="btn-primary-action btn-record">
-                  <span class="rec-dot-icon"></span>
-                  <span id="btnRecordTxt" data-i18n="btnRecStart">● REC 녹음 시작</span>
-                </button>
-                <div id="recTimerBadge" class="rec-timer-badge" style="display: none;">
-                  <span class="pulse-dot"></span>
-                  <span id="recTimerTxt">00:00</span>
-                </div>
-              </div>
-
-              <!-- ASIO Saved Notification Box -->
-              <div id="asioRecNotice" class="rec-notice-box" style="display: none;">
-                <span class="rec-notice-icon">💾</span>
-                <div class="rec-notice-body">
-                  <strong data-i18n="recAsioSaved">ASIO 무손실 WAV 저장 완료</strong>
-                  <small id="asioRecFileTxt" class="rec-filename"></small>
-                </div>
-              </div>
-
-              <!-- Audio Player & Replay Actions (Visible after recording) -->
-              <div id="recResultsSection" class="rec-results-section" style="display: none;">
-                <audio id="recAudioPlayer" controls class="custom-audio-player"></audio>
-                
-                <div class="rec-playback-btns">
-                  <button id="btnDownloadWav" class="btn-ghost-sm" data-i18n="btnRecDownload">💾 WAV 다운로드</button>
-                  <button id="btnSyncReplay" class="btn-primary-action" data-i18n="btnReplaySync">▶ 지판 싱크 복기 (Replay)</button>
-                </div>
-
-                <!-- Smart Analysis Scorecard -->
-                <div class="rec-report-card">
-                  <div class="report-title" data-i18n="recReportTitle">📊 스마트 연주 분석 결과</div>
-                  <div class="report-stats-grid">
-                    <div class="report-stat-item">
-                      <span class="stat-lbl" data-i18n="recTotalNotes">총 연주 음</span>
-                      <strong id="repTotalNotes" class="stat-val">0</strong>
-                    </div>
-                    <div class="report-stat-item">
-                      <span class="stat-lbl" data-i18n="recAccuracy">스케일 적중률</span>
-                      <strong id="repAccuracy" class="stat-val ok">100%</strong>
-                    </div>
-                    <div class="report-stat-item">
-                      <span class="stat-lbl" data-i18n="recStability">피치 안정도</span>
-                      <strong id="repStability" class="stat-val tone">100%</strong>
-                    </div>
+              <div class="rec-report-card">
+                <div class="report-title" data-i18n="recReportTitle">스마트 연주 분석 결과</div>
+                <div class="report-stats-grid">
+                  <div class="report-stat-item">
+                    <span class="stat-lbl" data-i18n="recTotalNotes">총 연주 음</span>
+                    <strong id="repTotalNotes" class="stat-val">0</strong>
+                  </div>
+                  <div class="report-stat-item">
+                    <span class="stat-lbl" data-i18n="recAccuracy">스케일 적중률</span>
+                    <strong id="repAccuracy" class="stat-val ok">100%</strong>
+                  </div>
+                  <div class="report-stat-item">
+                    <span class="stat-lbl" data-i18n="recStability">피치 안정도</span>
+                    <strong id="repStability" class="stat-val tone">100%</strong>
                   </div>
                 </div>
               </div>
-
-              <!-- Bass Groove Education Hint (Displays when Bass is selected) -->
-              <div id="bassGrooveHintBox" class="bass-hint-box" style="display: none;">
-                <div class="bass-hint-title" data-i18n="bassGrooveGuide">4현 베이스 그루브 가이드</div>
-                <p class="bass-hint-desc" data-i18n="bassGrooveDesc">베이스 연주의 핵심인 1도(루트), 5도, 8도(옥타브) 포지션을 확인하세요.</p>
-              </div>
-
             </div>
+
+            <div id="bassGrooveHintBox" class="bass-hint-box" style="display: none;">
+              <div class="bass-hint-title" data-i18n="bassGrooveGuide">4현 베이스 그루브 가이드</div>
+              <p class="bass-hint-desc" data-i18n="bassGrooveDesc">베이스 연주의 핵심인 1도(루트), 5도, 8도(옥타브) 포지션을 확인하세요.</p>
+            </div>
+          </div>
+
+          <div class="studio-tool-card" id="accContentScanner">
+            <div class="card-header">
+              <div class="card-h" data-i18n="cardScanner">Scale Scanner</div>
+              <div class="card-sub" data-i18n="subScanner">Play for 10-15 seconds to auto-detect your scale.</div>
+            </div>
+
+            <div class="scanner-action-bar">
+              <button id="btnScanStart" class="btn-primary-action" data-i18n="btnScanStart">Start Scan</button>
+              <button id="btnScanStop" class="btn-primary-action danger" style="display: none;" data-i18n="btnScanStop">Stop Scan</button>
+              <div id="scanProgress" class="scan-progress-bar" style="display: none;">
+                <div id="scanBar" class="scan-bar-fill"></div>
+              </div>
+            </div>
+
+            <div id="scanResults" class="scan-results-container" style="display: none;"></div>
           </div>
         </div>
+      </section>
 
-        <!-- ACCORDION 4: REAL-TIME SCALE SCANNER -->
-        <div class="accordion-item" id="accItemScanner">
-          <div class="accordion-header" data-target="accContentScanner">
-            <div class="acc-title-group">
-              <span class="acc-icon">🔍</span>
-              <span class="acc-title" data-i18n="accScanner">실시간 스케일 자동 스캐너</span>
-            </div>
-            <span class="acc-chevron">▾</span>
-          </div>
-
-          <div class="accordion-content" id="accContentScanner">
-            <div class="scanner-full-card">
-              <div class="card-header">
-                <div class="card-h" data-i18n="cardScanner">Scale Scanner</div>
-                <div class="card-sub" data-i18n="subScanner">Play for 10-15 seconds to auto-detect your scale.</div>
+      <!-- TAB 4: PREFERENCES & AUDIO ENGINE (Default Active) -->
+      <section class="drawer-tab-pane" id="dtabPane_settings" data-pane="settings">
+        <div class="settings-accordion-layout" id="accContentSettings">
+          <!-- 1. Instrument, Handedness, Wood & Tuning -->
+          <div class="settings-group">
+            <div class="settings-group-title" data-i18n="grpFretboardSetup">악기 및 지판 외형</div>
+            <div class="settings-row">
+              <div class="compact-field" style="flex: 1;">
+                <small data-i18n="lblInstrument">Instrument</small>
+                <select id="instrSel" class="select-styled">
+                  <option value="guitar" data-i18n="instrGuitar">6현 기타</option>
+                  <option value="bass" data-i18n="instrBass">4현 베이스</option>
+                </select>
               </div>
-
-              <div class="scanner-action-bar">
-                <button id="btnScanStart" class="btn-primary-action" data-i18n="btnScanStart">Start Scan</button>
-                <button id="btnScanStop" class="btn-primary-action danger" style="display: none;" data-i18n="btnScanStop">Stop Scan</button>
-                <div id="scanProgress" class="scan-progress-bar" style="display: none;">
-                  <div id="scanBar" class="scan-bar-fill"></div>
+              <div class="compact-field" style="flex: 1.15;">
+                <small data-i18n="lblHandedness">손 방향</small>
+                <div class="chip-toggle" id="handToggle">
+                  <div class="chip-slider" id="handHandler"></div>
+                  <button type="button" class="chip-btn active" id="toggleLeft" data-i18n="handLeft">오른손잡이</button>
+                  <button type="button" class="chip-btn" id="toggleRight" data-i18n="handRight">왼손잡이</button>
                 </div>
               </div>
-
-              <div id="scanResults" class="scan-results-container" style="display: none;"></div>
             </div>
+
+            <div class="compact-field" id="guitarBodyField" style="margin-top: 10px;">
+              <small data-i18n="lblGuitarBody">기타 바디 모델</small>
+              <div class="neck-theme-bar in-settings two-wood" id="guitarBodyBar">
+                <button type="button" class="neck-theme-btn guitar-body-btn active" data-gbody="electric"><span data-i18n="bodyElectricFull">일렉 (Stratocaster)</span></button>
+                <button type="button" class="neck-theme-btn guitar-body-btn" data-gbody="acoustic"><span data-i18n="bodyAcousticFull">통기타 (OM Cutaway)</span></button>
+              </div>
+            </div>
+
+            <div class="compact-field" style="margin-top: 10px;">
+              <small data-i18n="lblNeckWood">지판 목재 테마</small>
+              <div class="neck-theme-bar in-settings two-wood" id="neckThemeBar">
+                <button type="button" class="neck-theme-btn active" data-wood="ebony"><i class="wood-swatch ebony"></i><span data-i18n="woodEbony">Ebony</span></button>
+                <button type="button" class="neck-theme-btn" data-wood="maple"><i class="wood-swatch maple"></i><span data-i18n="woodMaple">Maple</span></button>
+              </div>
+            </div>
+
+            <div class="compact-field" id="handOpacityField" style="margin-top: 10px;">
+              <label class="settings-slider-card" for="handOpacitySlider">
+                <span class="slider-title"><span data-i18n="lblHandOpacity">3D 손가락 불투명도</span>: <b id="handOpacityVal">60%</b></span>
+                <input type="range" id="handOpacitySlider" min="0" max="100" step="5" value="60">
+                <small class="slider-hint" data-i18n="descHandOpacity">낮출수록 손가락 아래의 줄·프렛·노트가 투명하게 비쳐 보입니다 (0% = 손 숨김).</small>
+              </label>
+            </div>
+
+            <div class="settings-row" style="margin-top: 10px;">
+              <div class="compact-field">
+                <small data-i18n="lblTuning">Tuning Mode</small>
+                <select id="tuningModeSel" class="select-styled">
+                  <option value="preset" data-i18n="optTuningPreset">Preset</option>
+                  <option value="custom" data-i18n="optTuningCustom">Custom</option>
+                </select>
+              </div>
+              <div class="compact-field" id="tuningPresetField" style="flex: 1;">
+                <small data-i18n="lblTuningPreset">Preset Tuning</small>
+                <select id="tuningSel" class="select-styled"></select>
+              </div>
+              <div class="compact-field" id="capoField" style="width: 104px;">
+                <small data-i18n="lblCapo">카포 (Capo)</small>
+                <select id="capoSel" class="select-styled">
+                  <option value="0" data-i18n="capoOff">없음 (0F)</option>
+                  <option value="1">1 Fret</option>
+                  <option value="2">2 Fret</option>
+                  <option value="3">3 Fret</option>
+                  <option value="4">4 Fret</option>
+                  <option value="5">5 Fret</option>
+                  <option value="6">6 Fret</option>
+                  <option value="7">7 Fret</option>
+                  <option value="8">8 Fret</option>
+                  <option value="9">9 Fret</option>
+                  <option value="10">10 Fret</option>
+                  <option value="11">11 Fret</option>
+                  <option value="12">12 Fret</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="tuningCustomField" style="display: none; margin-top: 8px;">
+              <small data-i18n="lblTuningCustom" style="color: var(--muted); font-size: 11px;">Custom Strings</small>
+              <div class="custom-strings-bar" id="customStringsBar"></div>
+            </div>
+          </div>
+
+          <!-- 2. Audio Monitoring & Pitch Engine -->
+          <div class="settings-group">
+            <div class="settings-group-title" data-i18n="grpAudioEngine">오디오 모니터링 & 피치 엔진</div>
+            <div class="settings-row">
+              <div class="compact-field" style="flex: 1;">
+                <small data-i18n="lblOutputDevice">Output Device</small>
+                <select id="outputDeviceSel" class="select-styled">
+                  <option value="" data-i18n="optDefaultOutput">Default (System Output)</option>
+                </select>
+              </div>
+              <div class="compact-field" style="flex: 1;">
+                <small data-i18n="lblMonitor">Direct Audio Monitoring</small>
+                <div class="monitoring-control-box">
+                  <input type="checkbox" id="monitorToggle" class="custom-check">
+                  <input type="range" id="monitorVol" min="0" max="1" step="0.05" value="0.7">
+                  <span id="monitorVolVal" class="val-tag">70%</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-sliders-stack" style="margin-top: 10px;">
+              <label class="settings-slider-card">
+                <span class="slider-title" data-i18n="lblSens">Sensitivity</span>
+                <input type="range" id="sens" min="0.005" max="0.06" step="0.005" value="0.015">
+                <small class="slider-hint" data-i18n="descSens">Lower detects quiet notes; higher rejects noise.</small>
+              </label>
+
+              <label class="settings-slider-card">
+                <span class="slider-title"><span data-i18n="lblStab">Stability</span>: <b id="stabVal">4</b> <span data-i18n="lblFrames">frames</span></span>
+                <input type="range" id="stab" min="2" max="10" step="1" value="4">
+                <small class="slider-hint" data-i18n="descStab">Confirmation speed vs stability threshold.</small>
+              </label>
+
+              <label class="settings-slider-card">
+                <span class="slider-title"><span data-i18n="lblRefPitch">Ref Pitch (A4)</span>: <b id="refPitchVal">440</b>Hz</span>
+                <input type="range" id="refPitch" min="425" max="455" step="1" value="440">
+                <small class="slider-hint" data-i18n="descRefPitch">A4 base frequency (Default: 440Hz).</small>
+              </label>
+            </div>
+          </div>
+
+          <!-- 3. Display Language -->
+          <div class="settings-group">
+            <div class="settings-group-title" data-i18n="grpLanguage">언어 (Language)</div>
+            <div class="settings-row">
+              <div class="compact-field" style="flex: 1;">
+                <small data-i18n="lblLanguage">Display Language</small>
+                <select id="langSel" class="select-styled"></select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Minimal About ASIO Note tucked cleanly inside Settings -->
+          <div class="studio-footer-note in-drawer">
+            <span data-i18n="noteAsioTitle" class="note-bold">About ASIO.</span>
+            <span data-i18n="noteAsioBody">Audio is captured via Web Audio and pitch is detected with autocorrelation.</span>
           </div>
         </div>
+      </section>
 
-        <!-- ACCORDION 5: AUDIO SENSITIVITY & GUITAR / BASS TUNING SETTINGS -->
-        <div class="accordion-item" id="accItemSettings">
-          <div class="accordion-header" data-target="accContentSettings">
-            <div class="acc-title-group">
-              <span class="acc-icon">⚙️</span>
-              <span class="acc-title" data-i18n="accSettings">오디오 감도 & 기타 튜닝 상세 설정</span>
-            </div>
-            <span class="acc-chevron">▾</span>
-          </div>
-
-          <div class="accordion-content" id="accContentSettings">
-            <div class="settings-accordion-layout">
-              <!-- Audio Output & Monitoring -->
-              <div class="settings-group">
-                <div class="settings-group-title">🎧 Audio Monitoring & Output</div>
-                <div class="settings-row">
-                  <div class="compact-field" style="flex: 1;">
-                    <small data-i18n="lblOutputDevice">Output Device</small>
-                    <select id="outputDeviceSel" class="select-styled">
-                      <option value="" data-i18n="optDefaultOutput">Default (System Output)</option>
-                    </select>
-                  </div>
-                  <div class="compact-field" style="flex: 1;">
-                    <small data-i18n="lblMonitor">Direct Audio Monitoring</small>
-                    <div class="monitoring-control-box">
-                      <input type="checkbox" id="monitorToggle" class="custom-check">
-                      <input type="range" id="monitorVol" min="0" max="1" step="0.05" value="0.7">
-                      <span id="monitorVolVal" class="val-tag">70%</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Recognition Sensitivity, Stability, Ref Pitch -->
-              <div class="settings-group">
-                <div class="settings-group-title">🎛️ Recognition Engine</div>
-                <div class="settings-grid-3">
-                  <label class="settings-slider-card">
-                    <span class="slider-title" data-i18n="lblSens">Sensitivity</span>
-                    <input type="range" id="sens" min="0.005" max="0.06" step="0.005" value="0.015">
-                    <small class="slider-hint" data-i18n="descSens">Lower detects quiet notes; higher rejects noise.</small>
-                  </label>
-                  
-                  <label class="settings-slider-card">
-                    <span class="slider-title"><span data-i18n="lblStab">Stability</span>: <b id="stabVal">4</b> <span data-i18n="lblFrames">frames</span></span>
-                    <input type="range" id="stab" min="2" max="10" step="1" value="4">
-                    <small class="slider-hint" data-i18n="descStab">Confirmation speed vs stability threshold.</small>
-                  </label>
-
-                  <label class="settings-slider-card">
-                    <span class="slider-title"><span data-i18n="lblRefPitch">Ref Pitch (A4)</span>: <b id="refPitchVal">440</b>Hz</span>
-                    <input type="range" id="refPitch" min="425" max="455" step="1" value="440">
-                    <small class="slider-hint" data-i18n="descRefPitch">A4 base frequency (Default: 440Hz).</small>
-                  </label>
-                </div>
-              </div>
-
-              <!-- Guitar / Bass Tuning Setup -->
-              <div class="settings-group">
-                <div class="settings-group-title">🎸 Tuning Setup</div>
-                <div class="settings-row">
-                  <div class="compact-field">
-                    <small data-i18n="lblTuning">Tuning Mode</small>
-                    <select id="tuningModeSel" class="select-styled">
-                      <option value="preset" data-i18n="optTuningPreset">Preset</option>
-                      <option value="custom" data-i18n="optTuningCustom">Custom</option>
-                    </select>
-                  </div>
-                  <div class="compact-field" id="tuningPresetField" style="flex: 1;">
-                    <small data-i18n="lblTuningPreset">Preset Tuning</small>
-                    <select id="tuningSel" class="select-styled"></select>
-                  </div>
-                </div>
-
-                <div id="tuningCustomField" style="display: none; margin-top: 10px;">
-                  <small data-i18n="lblTuningCustom" style="color: var(--muted); font-size: 11px;">Custom Strings</small>
-                  <div class="custom-strings-bar" id="customStringsBar"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-      </div>
     </div>
   </aside>
 
@@ -763,7 +891,6 @@
         <button type="button" id="btnCloseAsioPopover" class="asio-close-btn" title="닫기">✕</button>
       </div>
 
-      <!-- Key-Value Inspector Rows -->
       <div id="asioKvList" class="asio-kv-list">
         <div id="asioRowDriver" class="asio-kv-row" style="display: none;">
           <span class="asio-kv-k">오디오 인터페이스</span>
@@ -779,7 +906,6 @@
         </div>
       </div>
 
-      <!-- Collapsible Driver Download & Security Guidance Section -->
       <div id="asioInstallSection" class="asio-install-section">
         <div class="asio-link-row">
           <div class="asio-link-meta">
@@ -800,7 +926,6 @@
         </div>
       </div>
 
-      <!-- Footer Quick-Switch & Disclosure Bar -->
       <div class="asio-footer-bar">
         <div class="asio-footer-actions">
           <button type="button" id="btnAsioUseWebMic" class="asio-btn-webmic">브라우저 기본 마이크로 시작 →</button>
@@ -818,8 +943,111 @@
     </div>
   </div>
 
+  <!-- Floating AMP / VST3 Signal-Chain Popover (Option A) -->
+  <div id="vstAmpPopover" class="vst-popover-wrap" style="display: none;" role="dialog" aria-labelledby="vstPopTitle">
+    <div class="vst-popover-arrow" id="vstPopoverArrow"></div>
+    <div class="vst-popover-card">
+      <div class="vst-pop-header">
+        <div class="vst-pop-title-wrap">
+          <span class="vst-pop-led" id="vstPopLed"></span>
+          <span id="vstPopTitle" class="vst-pop-title" data-i18n="ampPopTitle">AMP / VST3 RACK</span>
+          <span id="vstPopSampleBadge" class="vst-pop-sub-badge">48kHz · 128</span>
+        </div>
+        <div class="vst-pop-header-actions">
+          <button type="button" id="btnVstRescan" class="vst-mini-btn" data-i18n="ampRescan">재스캔</button>
+          <button type="button" id="btnCloseVstPopover" class="asio-close-btn" title="닫기">✕</button>
+        </div>
+      </div>
+
+      <!-- 3-Way Studio Mode Segmented Control -->
+      <div class="vst-mode-seg" role="tablist" aria-label="Amp Hosting Mode">
+        <button type="button" class="vst-mode-btn is-active" data-vst-mode="off" data-i18n="ampModeOff">앰프 끄기</button>
+        <button type="button" class="vst-mode-btn" data-vst-mode="vst3" data-i18n="ampModeVst">내장 VST3</button>
+        <button type="button" class="vst-mode-btn" data-vst-mode="external" data-i18n="ampModeExt">외부 앱 공존</button>
+      </div>
+
+      <!-- Offline Bridge Helper (hidden once WS connected) -->
+      <div id="vstOfflineNote" class="vst-banner-box is-warn">
+        <span data-i18n="ampOfflineWarn">로컬 ASIO 브릿지(포트 8765) 연결 시 내장 VST3 호스팅 및 외부 앱 공존이 활성화됩니다.</span>
+      </div>
+
+      <!-- External Coexistence Helper -->
+      <div id="vstExternalBox" class="vst-banner-box is-info" style="display: none;">
+        <span data-i18n="ampExtHint">Standalone Guitar Rig / AmpliTube / DAW가 오디오 출력을 전담합니다. 이 앱은 입력만 공유해 충돌 없이 음정과 스케일을 판별합니다.</span>
+      </div>
+
+      <!-- VST3 Rack Content -->
+      <div id="vstRackBody" class="vst-rack-body">
+        <div id="vstInlineErr" class="vst-err-banner" style="display: none;"></div>
+        <div id="vstPluginList" class="vst-plugin-list"></div>
+
+        <!-- 4-Slot Tone Snapshots -->
+        <div class="vst-section-block">
+          <div class="vst-section-label" data-i18n="ampSnapshotsLbl">TONE SNAPSHOTS (우클릭: 현재 톤 저장)</div>
+          <div id="vstSnapshotBar" class="vst-snapshot-grid">
+            <button type="button" class="vst-snap-btn" data-snap-slot="clean"><span class="snap-tag">Clean</span><span class="snap-dot"></span></button>
+            <button type="button" class="vst-snap-btn" data-snap-slot="blues"><span class="snap-tag">Blues</span><span class="snap-dot"></span></button>
+            <button type="button" class="vst-snap-btn" data-snap-slot="citypop"><span class="snap-tag">CityPop</span><span class="snap-dot"></span></button>
+            <button type="button" class="vst-snap-btn" data-snap-slot="lead"><span class="snap-tag">Lead</span><span class="snap-dot"></span></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Split Signal Chain + Live 7-Segment LED Meters -->
+      <div class="vst-section-block vst-chain-block">
+        <div class="vst-section-label" data-i18n="ampChainLbl">SPLIT SIGNAL CHAIN</div>
+        <div class="vst-chain-row">
+          <span class="vst-chain-k" data-i18n="ampBranch1Lbl">BRANCH 1 · 판별</span>
+          <span class="vst-chain-v" data-i18n="ampBranch1Val">Clean DI → 튜너 (무지연)</span>
+          <div class="vst-meter-wrap">
+            <div id="vstInMeterSegs" class="vst-led-segs" aria-hidden="true"></div>
+            <span id="vstInDbTxt" class="vst-db-readout">-60 dB</span>
+          </div>
+        </div>
+        <div class="vst-chain-row">
+          <span class="vst-chain-k" data-i18n="ampBranch2Lbl">BRANCH 2 · 톤 출력</span>
+          <span id="vstBranch2Val" class="vst-chain-v">Bypass / Direct</span>
+          <div class="vst-meter-wrap">
+            <div id="vstOutMeterSegs" class="vst-led-segs" aria-hidden="true"></div>
+            <span id="vstOutDbTxt" class="vst-db-readout">-60 dB</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hardware Controls Grid -->
+      <div class="vst-hw-grid">
+        <label class="vst-hw-cell">
+          <span class="vst-hw-k" data-i18n="ampInChLbl">입력 채널</span>
+          <select id="vstInChSel" class="vst-hw-sel">
+            <option value="0">In 1 (Ch 1)</option>
+            <option value="1">In 2 (Hi-Z)</option>
+          </select>
+        </label>
+        <label class="vst-hw-cell">
+          <span class="vst-hw-k" data-i18n="ampBufferLbl">ASIO 버퍼</span>
+          <select id="vstBufferSel" class="vst-hw-sel">
+            <option value="64">64 smp</option>
+            <option value="128" selected>128 smp</option>
+            <option value="256">256 smp</option>
+            <option value="512">512 smp</option>
+          </select>
+        </label>
+        <label class="vst-hw-cell">
+          <span class="vst-hw-k" data-i18n="ampRecSrcLbl">녹음 소스</span>
+          <select id="vstRecSrcSel" class="vst-hw-sel">
+            <option value="both" data-i18n="ampRecBoth">Wet + Clean DI</option>
+            <option value="wet" data-i18n="ampRecWet">Wet 만</option>
+            <option value="di" data-i18n="ampRecDi">Clean DI 만</option>
+          </select>
+        </label>
+      </div>
+    </div>
+  </div>
+
   <script src="src/i18n.js"></script>
   <script src="src/theory.js"></script>
+  <script src="src/content_pack.js"></script>
+  <script src="src/fretboard_3d_gl.js"></script>
   <script src="src/main.js"></script>
 </body>
 

@@ -17,9 +17,16 @@ const SCALES = {
   dorian: [0, 2, 3, 5, 7, 9, 10],
   phrygian: [0, 1, 3, 5, 7, 8, 10],
   lydian: [0, 2, 4, 6, 7, 9, 11],
-  mixolydian: [0, 2, 4, 5, 7, 9, 10]
+  mixolydian: [0, 2, 4, 5, 7, 9, 10],
+  ...(globalThis.GuitarContentPack ? globalThis.GuitarContentPack.EXTRA_SCALES : {})
 };
-const SCALE_IDS = Object.keys(SCALES);
+const SCALE_IDS = globalThis.GuitarContentPack
+  ? [
+      ...globalThis.GuitarContentPack.SCALE_GROUPS.core,
+      ...globalThis.GuitarContentPack.SCALE_GROUPS.modes,
+      ...globalThis.GuitarContentPack.SCALE_GROUPS.arpeggios
+    ].filter(id => Boolean(SCALES[id]))
+  : Object.keys(SCALES);
 
 const GUITAR_TUNINGS = {
   standard: [64, 59, 55, 50, 45, 40],
@@ -30,7 +37,8 @@ const GUITAR_TUNINGS = {
   drop_c: [62, 57, 53, 48, 43, 36],
   dadgad: [62, 57, 55, 50, 45, 38],
   open_g: [62, 59, 55, 50, 43, 38],
-  open_d: [62, 57, 54, 50, 45, 38]
+  open_d: [62, 57, 54, 50, 45, 38],
+  facgce: [64, 60, 55, 48, 45, 41]
 };
 
 const BASS_TUNINGS = {
@@ -70,39 +78,55 @@ const CIRCLE_KEY_PC = {
   "F#": 6, "Db": 1, "Ab": 8, "Eb": 3, "Bb": 10, "F": 5
 };
 
-const JAM_PROGRESSIONS = {
-  pop: [
-    { deg: 0, isMinor: false }, // I
-    { deg: 7, isMinor: false }, // V
-    { deg: 9, isMinor: true },  // vi
-    { deg: 5, isMinor: false }  // IV
-  ],
-  jazz: [
-    { deg: 2, isMinor: true },  // ii
-    { deg: 7, isMinor: false }, // V
-    { deg: 0, isMinor: false }, // I
-    { deg: 9, isMinor: true }   // vi
-  ],
-  blues: [
-    { deg: 0, isMinor: false }, // I
-    { deg: 5, isMinor: false }, // IV
-    { deg: 0, isMinor: false }, // I
-    { deg: 7, isMinor: false }  // V
-  ],
-  sad: [
-    { deg: 0, isMinor: true },  // i (minor)
-    { deg: 8, isMinor: false }, // VI (Major)
-    { deg: 3, isMinor: false }, // III (Major in natural minor)
-    { deg: 10, isMinor: false } // VII (Major)
-  ]
-};
+const JAM_PROGRESSIONS = (globalThis.GuitarContentPack && globalThis.GuitarContentPack.JAM_PROGRESSIONS_V2)
+  ? globalThis.GuitarContentPack.JAM_PROGRESSIONS_V2
+  : {
+      pop: [
+        { deg: 0, quality: "maj" },
+        { deg: 7, quality: "maj" },
+        { deg: 9, quality: "m7" },
+        { deg: 5, quality: "maj" }
+      ],
+      jazz: [
+        { deg: 2, quality: "m7" },
+        { deg: 7, quality: "7" },
+        { deg: 0, quality: "maj7" },
+        { deg: 9, quality: "7" }
+      ],
+      blues: [
+        { deg: 0, quality: "7" },
+        { deg: 5, quality: "7" },
+        { deg: 0, quality: "7" },
+        { deg: 7, quality: "7" }
+      ],
+      sad: [
+        { deg: 0, quality: "m7" },
+        { deg: 8, quality: "maj7" },
+        { deg: 3, quality: "maj7" },
+        { deg: 10, quality: "7" }
+      ]
+    };
 
 let currentTuningId = "standard";
-let strings = [...GUITAR_TUNINGS[currentTuningId]];
+let baseStrings = [...GUITAR_TUNINGS[currentTuningId]];
+let capoFret = 0;
+let strings = [...baseStrings];
+function applyEffectiveStrings() {
+  const shift = (currentInstrument === "bass") ? 0 : capoFret;
+  strings = baseStrings.map(m => m + shift);
+}
 let tuningMode = "preset"; // "preset" | "custom"
-let guideMode = "scale"; // "scale" | "chord"
-let chordTypeVal = "major"; // "major" | "minor" | "dom7" | "maj7" | "min7"
+let guideMode = "scale"; // "scale" | "chord" | "lick"
+let chordTypeVal = "major"; // 17+ expanded chord types in GuitarContentPack
 let isLeftHand = false;
+let practiceBoxId = "box1"; // "all" | "open" | "box1" | "box2" | "box3" | "high"
+let isAutoDemoPlaying = false;
+let autoDemoTimers = [];
+let coachHudMode = "compact"; // "detailed" | "compact" | "off"
+let showDetailedCoachHud = false; // Kept synced with coachHudMode === "detailed"
+let camHudFadeTimer = null;
+let activeDrawerTab = "settings";
+let fb3dEngine = null;
 
 // ---------- DOM & Math Helpers ----------
 const $ = id => document.getElementById(id);
@@ -121,6 +145,7 @@ function t(key) {
 function applyStaticI18n() {
   document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
   document.documentElement.lang = LANG;
+  if (typeof syncHandOpacityUI === "function") syncHandOpacityUI();
 }
 function initLang() {
   let saved = null;
@@ -145,6 +170,10 @@ function setLang(l) {
   try { localStorage.setItem("ehyo_lang", l); } catch (e) { }
   applyStaticI18n();
   rebuildScaleSel();
+  if (typeof rebuildChordTypeSel === "function") rebuildChordTypeSel();
+  if (typeof rebuildJamProgSel === "function") rebuildJamProgSel();
+  if (typeof rebuildLickSelectors === "function") rebuildLickSelectors();
+  if (typeof renderRoutineArena === "function") renderRoutineArena();
   rebuildTuningSel();
   rebuildDeviceDropdown();
   updateAsioStatusBadge();
@@ -154,6 +183,10 @@ function setLang(l) {
     const prog = JAM_PROGRESSIONS[jamProgressionKey] || JAM_PROGRESSIONS.pop;
     $("jamBarCounter").textContent = `${t("lblBar")} 1/${prog.length}`;
   }
+  if (typeof syncJamStageBanner === "function") syncJamStageBanner();
+  rebuildVoicingSel();
+  if (typeof syncHarmonyConsoleUI === "function") syncHarmonyConsoleUI();
+  if (typeof renderVstAmpUI === "function") renderVstAmpUI();
   drawFB();
   if (typeof updateMusicTheoryCoach === "function") updateMusicTheoryCoach(true);
 }
@@ -282,6 +315,44 @@ let jamProgressionKey = "pop";
 let jamBpm = 90;
 let jamBarIndex = 0;
 let jamTargetChordPcs = [];
+let jamGuideTonePcs = [];
+let jamCurrentRootPc = null;
+let jamStepSpec = null;
+
+// Signature Lick Studio State
+let activeLickStyle = "all";
+let activeLickId = "blues_texas_turn";
+let lickBpm = 84;
+let isLickChallengeActive = false;
+let lickChallengeStepIdx = 0;
+let lickChallengeLastStepAt = 0;
+let lickPreviewStepIdx = 0;
+const LICK_STORAGE_KEY = "ehyo_lick_clears_v1";
+let clearedLickIds = (() => {
+  try {
+    const raw = localStorage.getItem(LICK_STORAGE_KEY);
+    return new Set(raw ? JSON.parse(raw) : []);
+  } catch (e) {
+    return new Set();
+  }
+})();
+
+// Daily 10-Min Routine & Guided Course State
+const ROUTINE_STORAGE_KEY = "ehyo_routine_progress_v1";
+let routineDrawerOpen = false;
+let activeRoutineCourseId = "daily_10m";
+let activeRoutineStageIdx = null;
+let routineStageSolves = 0;
+let routineSessionElapsedSec = 0;
+let routineSessionTimerId = null;
+let routineProgress = (() => {
+  try {
+    const raw = localStorage.getItem(ROUTINE_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch (e) {
+    return {};
+  }
+})();
 
 // Metronome State
 let isMetroPlaying = false;
@@ -324,10 +395,26 @@ function getFretBoxRange(boxId) {
     case "box1": return [5, 8];
     case "box2": return [7, 10];
     case "box3": return [9, 12];
-    case "high": return [12, 15];
-    case "full": return [0, 12];
+    case "high": return [12, 16];
+    case "oct": return [17, 24];
+    case "diag": return [2, 19];
+    case "full": return [0, 24];
     default: return [5, 8];
   }
+}
+
+function isFretInPracticeBox(sIdx, fret, boxId) {
+  if (!boxId || boxId === "all" || boxId === "full") return fret >= 0 && fret <= 24;
+  if (boxId === "diag") {
+    const lowStrMidi = strings[strings.length - 1] || 40;
+    const r6 = ((rootPc - pc(lowStrMidi)) + 12) % 12;
+    const baseLo = (r6 >= 3 && r6 <= 9) ? Math.max(1, r6 - 2) : 3;
+    if (sIdx >= 4) return fret >= baseLo && fret <= Math.min(24, baseLo + 3);
+    if (sIdx >= 2) return fret >= baseLo + 2 && fret <= Math.min(24, baseLo + 5);
+    return fret >= baseLo + 5 && fret <= Math.min(24, baseLo + 8);
+  }
+  const [bMin, bMax] = getFretBoxRange(boxId);
+  return fret >= bMin && fret <= bMax;
 }
 
 function getRecommendedFinger(sIdx, fret, boxIdOverride = null) {
@@ -342,7 +429,7 @@ function getRecommendedFinger(sIdx, fret, boxIdOverride = null) {
 
   // 2. Determine the active 4-fret hand box window
   let minF = 1, maxF = 4;
-  const effectiveBox = boxIdOverride || (appMode === "rhythm" ? rhythmBoxId : "full");
+  const effectiveBox = boxIdOverride || (appMode === "rhythm" ? rhythmBoxId : (practiceBoxId === "all" ? "full" : practiceBoxId));
   if (effectiveBox && effectiveBox !== "full") {
     const [bMin, bMax] = getFretBoxRange(effectiveBox);
     if (fret >= Math.max(1, bMin) && fret <= bMax) {
@@ -425,7 +512,7 @@ let currentAsioSampleRate = 44100;
 
 function playAsioPcmChunk(pcmData, sampleRate = (currentAsioSampleRate || 44100)) {
   if (!pcmData || pcmData.length === 0) return;
-  const needMonitor = isMonitoringEnabled;
+  const needMonitor = isMonitoringEnabled && (!vstAmpState || vstAmpState.mode === "off");
   const needRec = isRecording && !!recDestNode;
   if (!needMonitor && !needRec) return;
   ensureAudioCtx();
@@ -552,15 +639,14 @@ async function rebuildDeviceDropdown() {
     currentAsioDevices.forEach(d => {
       const o = document.createElement("option");
       o.value = "asio_dev_" + d.id;
-      const isAsioTag = d.is_asio ? "⚡ " : "🎙️ ";
-      o.textContent = `${isAsioTag}${d.name} [${d.api}]`;
+      o.textContent = `${d.name} [${d.api}]`;
       asioGroup.appendChild(o);
     });
     sel.appendChild(asioGroup);
   } else {
     const asioOpt = document.createElement("option");
     asioOpt.value = "asio_ws";
-    asioOpt.textContent = `⚡ ${t("optAsioWebsocket")}`;
+    asioOpt.textContent = t("optAsioWebsocket");
     sel.appendChild(asioOpt);
   }
 
@@ -570,7 +656,7 @@ async function rebuildDeviceDropdown() {
 
   const defaultMicOpt = document.createElement("option");
   defaultMicOpt.value = "mic_default";
-  defaultMicOpt.textContent = `🎙️ ${getWebMicDefaultLabel()}`;
+  defaultMicOpt.textContent = getWebMicDefaultLabel();
   micGroup.appendChild(defaultMicOpt);
   sel.appendChild(micGroup);
 
@@ -598,7 +684,7 @@ async function rebuildDeviceDropdown() {
     if (!x.deviceId || x.deviceId === "default") return;
     const o = document.createElement("option");
     o.value = "mic_dev_" + x.deviceId;
-    o.textContent = `🎙️ ${x.label || ("Microphone " + (i + 1))}`;
+    o.textContent = x.label || ("Microphone " + (i + 1));
     micGroup.appendChild(o);
   });
 
@@ -757,15 +843,20 @@ function probeAsioBridgeSilent(timeoutMs = 700) {
 function positionAsioSmartPopover() {
   const pop = $("asioSmartPopover");
   const arrow = $("asioPopoverArrow");
-  const sel = $("deviceSel");
+  const sel = $("asioFieldWrap") || $("deviceSel");
   if (!pop || pop.style.display === "none" || !sel) return;
 
   const r = sel.getBoundingClientRect();
-  const popW = Math.min(420, window.innerWidth - 24);
+  const popW = Math.min(410, window.innerWidth - 24);
   pop.style.width = `${popW}px`;
   const selCenterX = r.left + r.width / 2;
-  const left = Math.max(12, Math.min(window.innerWidth - popW - 12, selCenterX - popW * 0.56));
-  const top = Math.round(r.bottom + 11);
+  const wrapEl = document.querySelector(".wrap");
+  const minLeft = wrapEl ? Math.max(12, Math.round(wrapEl.getBoundingClientRect().left)) : 12;
+  const maxLeft = wrapEl
+    ? Math.min(window.innerWidth - popW - 12, Math.round(wrapEl.getBoundingClientRect().right - popW))
+    : window.innerWidth - popW - 12;
+  const left = Math.max(minLeft, Math.min(maxLeft, selCenterX - popW * 0.62));
+  const top = Math.round(r.bottom + 10);
 
   pop.style.left = `${Math.round(left)}px`;
   pop.style.top = `${top}px`;
@@ -808,6 +899,7 @@ function openAsioSmartPopover() {
   const pop = $("asioSmartPopover");
   const sel = $("deviceSel");
   if (!pop) return;
+  if (typeof closeVstAmpPopover === "function") closeVstAmpPopover();
 
   guardVerifiedExternalLinks();
   asioPopoverOpen = true;
@@ -886,6 +978,406 @@ async function listDevices() {
   await rebuildDeviceDropdown();
 }
 
+// ---------- Guitar Rig 7 / AmpliTube 5 VST3 & External Coexistence Rack ----------
+let vstPopoverOpen = false;
+let vstCtrlWs = null;
+const vstPendingCmds = [];
+const vstAmpState = {
+  connected: false,
+  pedalboard_available: true,
+  mode: "off", // "off" | "vst3" | "external"
+  bypass: false,
+  loading: false,
+  editor_open: false,
+  error: "",
+  active_plugin: null,
+  plugins: [],
+  snapshots: {},
+  hw: {
+    input_channel: 0,
+    block_size: 128,
+    rec_source: "both",
+    max_in_channels: 2,
+    max_out_channels: 2
+  },
+  meter: {
+    in_db: -60.0,
+    out_db: -60.0,
+    clip: false
+  }
+};
+
+function _ensureLedSegs(containerEl) {
+  if (!containerEl) return [];
+  if (containerEl.children.length === 7) return Array.from(containerEl.children);
+  const segs = [];
+  for (let i = 0; i < 7; i++) {
+    const d = document.createElement("span");
+    d.className = "vst-led-seg";
+    segs.push(d);
+  }
+  containerEl.replaceChildren(...segs);
+  return segs;
+}
+
+function _paintLedMeter(containerEl, dbVal, clipFlag) {
+  const segs = _ensureLedSegs(containerEl);
+  const thresholds = [-54, -42, -30, -20, -12, -5, -1.5];
+  segs.forEach((seg, idx) => {
+    seg.className = "vst-led-seg";
+    if (dbVal >= thresholds[idx] || (idx === 6 && clipFlag)) {
+      if (idx === 6 && (clipFlag || dbVal >= -1.5)) seg.classList.add("on-red");
+      else if (idx >= 4) seg.classList.add("on-amber");
+      else seg.classList.add("on-green");
+    }
+  });
+}
+
+function updateVstMetersUI() {
+  const inDb = Number(vstAmpState.meter.in_db ?? -60);
+  const outDb = Number(vstAmpState.meter.out_db ?? -60);
+  const clipped = !!vstAmpState.meter.clip;
+  _paintLedMeter($("vstInMeterSegs"), inDb, false);
+  _paintLedMeter($("vstOutMeterSegs"), outDb, clipped);
+  if ($("vstInDbTxt")) $("vstInDbTxt").textContent = `${Math.round(inDb)} dB`;
+  if ($("vstOutDbTxt")) $("vstOutDbTxt").textContent = `${Math.round(outDb)} dB`;
+}
+
+function renderVstAmpUI() {
+  const topBtn = $("vstAmpTopBtn");
+  const topTxt = $("vstAmpTopTxt");
+  const popLed = $("vstPopLed");
+  const subBadge = $("vstPopSampleBadge");
+  const offlineNote = $("vstOfflineNote");
+  const extBox = $("vstExternalBox");
+  const errBox = $("vstInlineErr");
+  const listEl = $("vstPluginList");
+  const branch2El = $("vstBranch2Val");
+
+  const mode = vstAmpState.mode || "off";
+  const active = vstAmpState.active_plugin;
+  const connected = !!(vstAmpState.connected || (ws && ws.readyState === WebSocket.OPEN));
+
+  if (topBtn && topTxt) {
+    topBtn.classList.remove("is-off", "is-vst3", "is-external", "is-bypass");
+    if (mode === "vst3") {
+      topBtn.classList.add("is-vst3");
+      if (vstAmpState.bypass) topBtn.classList.add("is-bypass");
+      const pName = active && active.name ? active.name : t("ampTopVst");
+      topTxt.textContent = vstAmpState.bypass ? `${pName} (BYP)` : pName;
+    } else if (mode === "external") {
+      topBtn.classList.add("is-external");
+      topTxt.textContent = t("ampTopExt") + " · ON";
+    } else {
+      topBtn.classList.add("is-off");
+      topTxt.textContent = t("ampTopOff");
+    }
+  }
+
+  if (popLed) {
+    popLed.className = "vst-pop-led" + (mode === "vst3" ? " is-vst3" : (mode === "external" ? " is-external" : ""));
+  }
+  if (subBadge) {
+    const khz = Math.round((currentAsioSampleRate || 48000) / 100) / 10;
+    const bs = (vstAmpState.hw && vstAmpState.hw.block_size) ? vstAmpState.hw.block_size : 128;
+    subBadge.textContent = `${khz}kHz · ${bs}`;
+  }
+
+  document.querySelectorAll(".vst-mode-btn[data-vst-mode]").forEach(btn => {
+    btn.classList.toggle("is-active", btn.getAttribute("data-vst-mode") === mode);
+  });
+
+  if (offlineNote) offlineNote.style.display = connected ? "none" : "block";
+  if (extBox) extBox.style.display = (mode === "external") ? "block" : "none";
+
+  if (errBox) {
+    if (vstAmpState.error) {
+      errBox.style.display = "block";
+      errBox.textContent = vstAmpState.error;
+    } else {
+      errBox.style.display = "none";
+      errBox.textContent = "";
+    }
+  }
+
+  if (branch2El) {
+    if (mode === "external") {
+      branch2El.textContent = t("ampModeExt");
+    } else if (mode === "vst3" && active) {
+      branch2El.textContent = vstAmpState.bypass
+        ? `${active.name} (${t("ampBypassOn")})`
+        : `${active.name} → ASIO Out`;
+    } else if (mode === "vst3") {
+      branch2El.textContent = "ASIO Direct (No Plugin)";
+    } else {
+      branch2El.textContent = "Off / Tuner Direct";
+    }
+  }
+
+  if (listEl) {
+    const plugins = Array.isArray(vstAmpState.plugins) ? vstAmpState.plugins : [];
+    if (plugins.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "vst-empty-note";
+      empty.textContent = t("ampNoPlugins");
+      listEl.replaceChildren(empty);
+    } else {
+      const cards = plugins.map(plg => {
+        const isActive = !!(active && (active.path === plg.path || active.name === plg.name));
+        const card = document.createElement("div");
+        card.className = "vst-plugin-card" + (isActive ? " is-loaded" : "");
+
+        const topRow = document.createElement("div");
+        topRow.className = "vst-plugin-top";
+
+        const meta = document.createElement("div");
+        meta.className = "vst-plugin-meta";
+        const nm = document.createElement("div");
+        nm.className = "vst-plugin-name";
+        nm.textContent = plg.name || "VST3 Plugin";
+        const vnd = document.createElement("div");
+        vnd.className = "vst-plugin-vendor";
+        vnd.textContent = plg.vendor || "VST3";
+        meta.appendChild(nm);
+        meta.appendChild(vnd);
+
+        const badge = document.createElement("span");
+        badge.className = "vst-plugin-badge";
+        if (vstAmpState.loading && isActive) badge.textContent = t("ampLoadingPlugin");
+        else if (isActive) badge.textContent = vstAmpState.bypass ? t("ampBypassOn") : t("ampLoadedPlugin");
+        else badge.textContent = "VST3";
+
+        topRow.appendChild(meta);
+        topRow.appendChild(badge);
+        card.appendChild(topRow);
+
+        const actRow = document.createElement("div");
+        actRow.className = "vst-plugin-actions";
+
+        if (isActive) {
+          const bypBtn = document.createElement("button");
+          bypBtn.type = "button";
+          bypBtn.className = "vst-act-btn" + (vstAmpState.bypass ? " is-bypass-on" : "");
+          bypBtn.textContent = vstAmpState.bypass ? t("ampBypassOn") : t("ampBypass");
+          bypBtn.addEventListener("click", () => {
+            sendVstWsCommand({ type: "vst_set_bypass", enabled: !vstAmpState.bypass });
+          });
+
+          const guiBtn = document.createElement("button");
+          guiBtn.type = "button";
+          guiBtn.className = "vst-act-btn is-primary";
+          guiBtn.textContent = vstAmpState.editor_open ? t("ampCloseGui") : `${t("ampOpenGui")} ↗`;
+          guiBtn.addEventListener("click", () => {
+            sendVstWsCommand({ type: vstAmpState.editor_open ? "vst_close_editor" : "vst_open_editor" });
+          });
+
+          actRow.appendChild(bypBtn);
+          actRow.appendChild(guiBtn);
+        } else {
+          const loadBtn = document.createElement("button");
+          loadBtn.type = "button";
+          loadBtn.className = "vst-act-btn" + (plg.is_amp ? " is-primary" : "");
+          loadBtn.textContent = vstAmpState.loading ? t("ampLoadingPlugin") : t("ampLoadPlugin");
+          loadBtn.disabled = !!vstAmpState.loading;
+          loadBtn.addEventListener("click", () => {
+            sendVstWsCommand({ type: "vst_load_plugin", path: plg.path });
+          });
+          actRow.appendChild(loadBtn);
+        }
+
+        card.appendChild(actRow);
+        return card;
+      });
+      listEl.replaceChildren(...cards);
+    }
+  }
+
+  // Tone Snapshots
+  document.querySelectorAll(".vst-snap-btn[data-snap-slot]").forEach(btn => {
+    const slot = btn.getAttribute("data-snap-slot");
+    const snap = vstAmpState.snapshots ? vstAmpState.snapshots[slot] : null;
+    const saved = !!(snap && snap.saved);
+    btn.classList.toggle("is-saved", saved);
+    btn.title = saved ? `${snap.plugin_name} (${t("ampSnapshotsLbl")})` : t("ampSnapEmpty");
+  });
+
+  // Hardware selectors
+  const inSel = $("vstInChSel");
+  if (inSel && vstAmpState.hw) {
+    const maxCh = Math.max(2, Math.min(16, Number(vstAmpState.hw.max_in_channels || 2)));
+    if (inSel.options.length !== maxCh) {
+      const opts = [];
+      for (let i = 0; i < maxCh; i++) {
+        const o = document.createElement("option");
+        o.value = String(i);
+        o.textContent = i === 1 ? "In 2 (Hi-Z)" : `In ${i + 1}`;
+        opts.push(o);
+      }
+      inSel.replaceChildren(...opts);
+    }
+    inSel.value = String(vstAmpState.hw.input_channel ?? 0);
+  }
+  if ($("vstBufferSel") && vstAmpState.hw) {
+    $("vstBufferSel").value = String(vstAmpState.hw.block_size ?? 128);
+  }
+  if ($("vstRecSrcSel") && vstAmpState.hw) {
+    $("vstRecSrcSel").value = String(vstAmpState.hw.rec_source ?? "both");
+  }
+
+  updateVstMetersUI();
+}
+
+function handleIncomingVstData(data) {
+  if (!data || typeof data !== "object") return false;
+  if (data.type === "vst_state") {
+    vstAmpState.connected = true;
+    vstAmpState.pedalboard_available = data.pedalboard_available !== false;
+    vstAmpState.mode = data.amp_mode || "off";
+    vstAmpState.bypass = !!data.bypass;
+    vstAmpState.loading = !!data.loading;
+    vstAmpState.editor_open = !!data.editor_open;
+    vstAmpState.error = data.error || "";
+    vstAmpState.active_plugin = data.active_plugin || null;
+    vstAmpState.plugins = Array.isArray(data.plugins) ? data.plugins : [];
+    vstAmpState.snapshots = data.snapshots || {};
+    if (data.hw) vstAmpState.hw = { ...vstAmpState.hw, ...data.hw };
+    renderVstAmpUI();
+    return true;
+  }
+  if (data.amp_meter) {
+    vstAmpState.connected = true;
+    vstAmpState.meter = {
+      in_db: Number(data.amp_meter.in_db ?? -60),
+      out_db: Number(data.amp_meter.out_db ?? -60),
+      clip: !!data.amp_meter.clip
+    };
+    if (vstPopoverOpen) updateVstMetersUI();
+  }
+  return false;
+}
+
+function _flushVstPendingCmds(sock) {
+  if (!sock || sock.readyState !== WebSocket.OPEN) return;
+  while (vstPendingCmds.length > 0) {
+    const cmd = vstPendingCmds.shift();
+    try { sock.send(JSON.stringify(cmd)); } catch (e) { break; }
+  }
+}
+
+function ensureVstControlSocket(silentProbe = false) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    vstAmpState.connected = true;
+    _flushVstPendingCmds(ws);
+    return ws;
+  }
+  if (vstCtrlWs && (vstCtrlWs.readyState === WebSocket.OPEN || vstCtrlWs.readyState === WebSocket.CONNECTING)) {
+    return vstCtrlWs;
+  }
+  try {
+    const sock = new WebSocket("ws://127.0.0.1:8765");
+    vstCtrlWs = sock;
+    sock.onopen = () => {
+      vstAmpState.connected = true;
+      _flushVstPendingCmds(sock);
+      try { sock.send(JSON.stringify({ type: "vst_get_state" })); } catch (e) { }
+    };
+    sock.onmessage = (ev) => {
+      try {
+        const d = JSON.parse(ev.data);
+        if (d.type === "asio_device_list") {
+          currentAsioDevices = d.devices || [];
+          currentAsioDeviceId = d.current_device_id;
+          if (d.sample_rate) currentAsioSampleRate = d.sample_rate;
+          rebuildDeviceDropdown();
+        } else {
+          handleIncomingVstData(d);
+        }
+      } catch (e) { }
+    };
+    sock.onclose = () => {
+      if (vstCtrlWs === sock) vstCtrlWs = null;
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        vstAmpState.connected = false;
+        if (!silentProbe) renderVstAmpUI();
+      }
+    };
+    sock.onerror = () => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        vstAmpState.connected = false;
+      }
+    };
+    return sock;
+  } catch (e) {
+    return null;
+  }
+}
+
+function sendVstWsCommand(payloadObj) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    try { ws.send(JSON.stringify(payloadObj)); return true; } catch (e) { }
+  }
+  const sock = ensureVstControlSocket(false);
+  if (sock && sock.readyState === WebSocket.OPEN) {
+    try { sock.send(JSON.stringify(payloadObj)); return true; } catch (e) { }
+  }
+  vstPendingCmds.push(payloadObj);
+  return false;
+}
+
+function positionVstAmpPopover() {
+  const pop = $("vstAmpPopover");
+  const arrow = $("vstPopoverArrow");
+  const btn = $("vstAmpTopBtn");
+  if (!pop || pop.style.display === "none" || !btn) return;
+
+  const r = btn.getBoundingClientRect();
+  const popW = Math.min(392, window.innerWidth - 24);
+  pop.style.width = `${popW}px`;
+  const btnCenterX = r.left + r.width / 2;
+  const wrapEl = document.querySelector(".wrap");
+  const minLeft = wrapEl ? Math.max(12, Math.round(wrapEl.getBoundingClientRect().left)) : 12;
+  const maxLeft = wrapEl
+    ? Math.min(window.innerWidth - popW - 12, Math.round(wrapEl.getBoundingClientRect().right - popW))
+    : window.innerWidth - popW - 12;
+  const left = Math.max(minLeft, Math.min(maxLeft, btnCenterX - popW * 0.7));
+  const top = Math.round(r.bottom + 10);
+
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${top}px`;
+  if (arrow) {
+    const arrowLeft = Math.max(18, Math.min(popW - 32, btnCenterX - left - 5));
+    arrow.style.left = `${Math.round(arrowLeft)}px`;
+  }
+}
+
+function openVstAmpPopover() {
+  const pop = $("vstAmpPopover");
+  const btn = $("vstAmpTopBtn");
+  if (!pop) return;
+  if (typeof closeAsioSmartPopover === "function") closeAsioSmartPopover();
+
+  vstPopoverOpen = true;
+  pop.style.display = "block";
+  if (btn) btn.setAttribute("aria-expanded", "true");
+  ensureVstControlSocket(false);
+  sendVstWsCommand({ type: "vst_get_state" });
+  renderVstAmpUI();
+  requestAnimationFrame(positionVstAmpPopover);
+}
+
+function closeVstAmpPopover() {
+  const pop = $("vstAmpPopover");
+  const btn = $("vstAmpTopBtn");
+  vstPopoverOpen = false;
+  if (pop) pop.style.display = "none";
+  if (btn) btn.setAttribute("aria-expanded", "false");
+}
+
+function toggleVstAmpPopover() {
+  if (vstPopoverOpen) closeVstAmpPopover();
+  else openVstAmpPopover();
+}
+
 function connectAsioWs() {
   ensureAudioCtx();
   if (!monitorGainNode && audioCtx) {
@@ -927,12 +1419,20 @@ function connectAsioWs() {
           currentAsioDeviceId = data.current_device_id;
           rebuildDeviceDropdown();
         }
+        if (handleIncomingVstData(data)) {
+          return;
+        }
         if (data.type === "asio_recording_saved") {
           const asioNotice = $("asioRecNotice");
           if (asioNotice) {
             asioNotice.style.display = "flex";
             const fileTxt = $("asioRecFileTxt");
-            if (fileTxt) fileTxt.textContent = `${data.filename} (${data.duration}s)`;
+            if (fileTxt) {
+              const label = (Array.isArray(data.files) && data.files.length > 1)
+                ? data.files.join(" + ")
+                : data.filename;
+              fileTxt.textContent = `${label} (${data.duration}s)`;
+            }
           }
           return;
         }
@@ -1102,7 +1602,7 @@ let fretboardNoteElements = [];
 let fretboardGeom = null;
 let hoveredFretNote = null;
 let handAnchorFretSmoothed = null;
-let theoryCalloutEnabled = true;
+let theoryCalloutEnabled = false;
 let theoryDeepExpanded = false;
 try {
   const savedCallout = localStorage.getItem("ehyo_theory_callout");
@@ -1114,20 +1614,80 @@ let selectedTheoryPc = null;
 let lastCoachActiveTarget = null;
 let lastTheoryRenderKey = "";
 let currentNeckWood = "ebony";
+let currentGuitarBody = "electric";
+try {
+  const savedBody = localStorage.getItem("ehyo_guitar_body");
+  if (savedBody === "acoustic" || savedBody === "electric") currentGuitarBody = savedBody;
+} catch (e) { }
+let currentHandOpacity = 0.60;
+try {
+  const savedOp = localStorage.getItem("ehyo_hand_opacity");
+  if (savedOp !== null && savedOp !== "") {
+    const parsedOp = parseFloat(savedOp);
+    if (Number.isFinite(parsedOp)) currentHandOpacity = Math.max(0, Math.min(1, parsedOp));
+  }
+} catch (e) { }
 const FB_TILT_MIN = -35, FB_TILT_MAX = 78;
 const FB_YAW_MIN = -80, FB_YAW_MAX = 80;
 const FB_ZOOM_MIN = 0.50, FB_ZOOM_MAX = 2.50;
-let fbViewMode = "studio"; // "2d" | "studio" | "deep" | "custom"
+let fbViewMode = "studio"; // "2d" | "player" | "studio" | "deep" | "custom"
 let fbTiltDeg = 38;
-let fbYawDeg = 12;
-let fbZoom = 1.0;
+let fbYawDeg = 10;
+let fbZoom = 1.04;
 let fbPanX = 0;
 let fbPanY = 0;
 let isDragging3dCam = false;
 let isPanningCam = false;
 let wasDragged3d = false;
-let dragStartX = 0, dragStartY = 0, dragStartTilt = 38, dragStartYaw = 12;
+let dragStartX = 0, dragStartY = 0, dragStartTilt = 38, dragStartYaw = 10;
 let dragStartPanX = 0, dragStartPanY = 0;
+
+function initWebGL3DEngine() {
+  if (fb3dEngine) return fb3dEngine;
+  const glEl = $("fb3dGl");
+  const hudEl = $("fb3dHud");
+  if (!glEl || !hudEl || typeof window.Fretboard3DHandGL !== "function") return null;
+  try {
+    fb3dEngine = new window.Fretboard3DHandGL(glEl, hudEl, {
+      frets: 24,
+      numStrings: strings.length,
+      guitarType: currentGuitarBody,
+      tiltDeg: fbTiltDeg,
+      yawDeg: fbYawDeg,
+      zoom: fbZoom,
+      wood: currentNeckWood,
+      leftHand: isLeftHand,
+      capoFret,
+      hudMode: coachHudMode,
+      handOpacity: currentHandOpacity,
+      bindGestures: false,
+    });
+    const wrap = $("fretboardWrap");
+    if (wrap) wrap.classList.toggle("is-webgl3d", !!(fb3dEngine && fb3dEngine.ready));
+    if (fb3dEngine && fb3dEngine.ready && typeof ResizeObserver === "function" && $("fretboardStageInner")) {
+      const ro = new ResizeObserver(() => {
+        if (fb3dEngine && fb3dEngine.ready) drawFB();
+      });
+      ro.observe($("fretboardStageInner"));
+    }
+  } catch (e) {
+    console.error("WebGL2 3D engine init error:", e);
+    fb3dEngine = null;
+  }
+  return fb3dEngine;
+}
+
+function flashCamReadout() {
+  const readout = $("fbCamReadout");
+  if (!readout) return;
+  readout.classList.add("is-visible");
+  if (camHudFadeTimer) clearTimeout(camHudFadeTimer);
+  camHudFadeTimer = setTimeout(() => {
+    if (!isDragging3dCam && !isPanningCam) {
+      readout.classList.remove("is-visible");
+    }
+  }, 1250);
+}
 
 function updateCam3dUI() {
   const zoomPct = Math.round(fbZoom * 100);
@@ -1138,6 +1698,9 @@ function updateCam3dUI() {
     readout.textContent = (Math.abs(fbTiltDeg) <= 1.5 && Math.abs(fbYawDeg) <= 1.5)
       ? `2D FLAT (0°) · ${zoomPct}%`
       : `PITCH ${Math.round(fbTiltDeg)}° · YAW ${yawStr}° · ${zoomPct}%`;
+    if (isDragging3dCam || isPanningCam) {
+      flashCamReadout();
+    }
   }
   const zoomSlider = $("fbZoomSlider");
   if (zoomSlider) zoomSlider.value = String(zoomPct);
@@ -1170,6 +1733,7 @@ function setFbZoom(nextZoom, focusSvgX = null, focusSvgY = null) {
   fbPanY = Math.max(-190, Math.min(190, fbPanY));
   fbZoom = clamped;
   updateCam3dUI();
+  flashCamReadout();
   drawFB();
 }
 
@@ -1177,32 +1741,98 @@ function setFbViewMode(mode) {
   fbViewMode = mode;
   fbPanX = 0;
   fbPanY = 0;
+  const s = isLeftHand ? -1 : 1;
   if (mode === "2d") {
     fbTiltDeg = 0;
     fbYawDeg = 0;
-    fbZoom = 1.0;
+    fbZoom = 1.02;
+  } else if (mode === "player") {
+    fbTiltDeg = 28;
+    fbYawDeg = 6 * s;
+    fbZoom = 1.06;
   } else if (mode === "deep") {
     fbTiltDeg = 56;
-    fbYawDeg = 0;
-    fbZoom = 1.15;
+    fbYawDeg = 16 * s;
+    fbZoom = 1.12;
   } else {
     fbViewMode = "studio";
     fbTiltDeg = 38;
-    fbYawDeg = isLeftHand ? -12 : 12;
-    fbZoom = 1.0;
+    fbYawDeg = 10 * s;
+    fbZoom = 1.04;
   }
+  flashCamReadout();
   updateCam3dUI();
   drawFB();
 }
 
 function setNeckWood(wood) {
-  const valid = ["ebony", "rosewood", "maple", "cyber"];
-  currentNeckWood = valid.includes(wood) ? wood : "ebony";
+  currentNeckWood = (wood === "maple") ? "maple" : "ebony";
   document.body.setAttribute("data-neck-wood", currentNeckWood);
-  document.querySelectorAll(".neck-theme-btn").forEach(btn => {
+  document.querySelectorAll(".neck-theme-btn:not(.guitar-body-btn), .stage-wood-btn:not(.stage-body-btn)").forEach(btn => {
     btn.classList.toggle("active", btn.getAttribute("data-wood") === currentNeckWood);
   });
+  if (fb3dEngine) {
+    fb3dEngine.wood = currentNeckWood;
+  }
   drawFB();
+}
+
+function syncGuitarBodyUI() {
+  document.querySelectorAll(".stage-body-btn, .guitar-body-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.getAttribute("data-gbody") === currentGuitarBody);
+  });
+}
+
+function setGuitarBody(bodyType) {
+  currentGuitarBody = (bodyType === "acoustic") ? "acoustic" : "electric";
+  try { localStorage.setItem("ehyo_guitar_body", currentGuitarBody); } catch (e) { }
+  syncGuitarBodyUI();
+  if (fb3dEngine) {
+    if (typeof fb3dEngine.setGuitarType === "function") fb3dEngine.setGuitarType(currentGuitarBody);
+    else fb3dEngine.guitarType = currentGuitarBody;
+  }
+  drawFB();
+}
+
+function syncHandOpacityUI() {
+  const pct = Math.round(currentHandOpacity * 100);
+  const btn = $("btnHandOpacity");
+  const btnTxt = $("handOpacityBtnTxt");
+  if (btnTxt) {
+    btnTxt.textContent = pct === 0 ? t("handOpacityOff") : `${t("handOpacityPill")}: ${pct}%`;
+  }
+  if (btn) {
+    btn.classList.toggle("is-off", pct === 0);
+  }
+  const slider = $("handOpacitySlider");
+  if (slider) slider.value = String(pct);
+  const valEl = $("handOpacityVal");
+  if (valEl) valEl.textContent = `${pct}%`;
+}
+
+function setHandOpacity(nextOpacity) {
+  const num = Number(nextOpacity);
+  currentHandOpacity = Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 0.60;
+  try { localStorage.setItem("ehyo_hand_opacity", String(currentHandOpacity)); } catch (e) { }
+  if (fb3dEngine) {
+    if (typeof fb3dEngine.setHandOpacity === "function") fb3dEngine.setHandOpacity(currentHandOpacity);
+    else fb3dEngine.handOpacity = currentHandOpacity;
+  }
+  syncHandOpacityUI();
+  renderFretboardHandOverlay(0);
+}
+
+function cycleHandOpacity() {
+  const presets = [0.60, 0.30, 0.0, 1.0];
+  let idx = -1;
+  for (let i = 0; i < presets.length; i++) {
+    if (Math.abs(currentHandOpacity - presets[i]) < 0.03) {
+      idx = i;
+      break;
+    }
+  }
+  const nextVal = idx >= 0 ? presets[(idx + 1) % presets.length] : 0.60;
+  setHandOpacity(nextVal);
 }
 
 function renderStaticFretboard() {
@@ -1211,7 +1841,7 @@ function renderStaticFretboard() {
   fretboardNoteElements = [];
   updateCam3dUI();
 
-  const frets = 15;
+  const frets = 24;
   const numStrings = strings.length;
   const W = 1060, H = 430;
   fb.setAttribute("viewBox", `0 0 ${W} ${H}`);
@@ -1220,11 +1850,207 @@ function renderStaticFretboard() {
   const tiltRad = is3D ? (fbTiltDeg * Math.PI) / 180 : 0;
   const yawRad = is3D ? (fbYawDeg * Math.PI) / 180 : 0;
   const camDist = 920;
+  const useWebGL = !!(fb3dEngine && fb3dEngine.ready);
+  const wrap = $("fretboardWrap");
+  if (wrap) wrap.classList.toggle("is-webgl3d", useWebGL);
 
-  const showHandArea = is3D || (appMode === "rhythm") || (labelMode === "finger") || (guideMode === "chord" && voicingMode && currentInstrument !== "bass") || (hoveredFretNote !== null);
+  const showHandArea = is3D || (appMode === "rhythm") || (labelMode === "finger") || (guideMode === "lick") || (guideMode === "chord" && voicingMode && currentInstrument !== "bass") || (hoveredFretNote !== null);
   const cxScreen = 535;
   const cyScreen = is3D ? (showHandArea ? 204 : 185) : (showHandArea ? 172 : 185);
   const dirSign = isLeftHand ? -1 : 1;
+
+  if (useWebGL) {
+    fb3dEngine.setMaxFrets(frets);
+    fb3dEngine.setNumStrings(numStrings);
+    if (typeof fb3dEngine.setGuitarType === "function") fb3dEngine.setGuitarType(currentGuitarBody);
+    else fb3dEngine.guitarType = currentGuitarBody;
+    fb3dEngine.wood = currentNeckWood;
+    fb3dEngine.leftHand = isLeftHand;
+    fb3dEngine.capoFret = currentInstrument === "bass" ? 0 : capoFret;
+    fb3dEngine.tiltDeg = fbTiltDeg;
+    fb3dEngine.yawDeg = fbYawDeg;
+    fb3dEngine.zoom = fbZoom;
+    fb3dEngine.panX = fbPanX;
+    fb3dEngine.panY = fbPanY;
+    fb3dEngine.hudMode = coachHudMode;
+    if (typeof fb3dEngine.setHandOpacity === "function") fb3dEngine.setHandOpacity(currentHandOpacity);
+    else fb3dEngine.handOpacity = currentHandOpacity;
+
+    const { VP } = fb3dEngine.computeVP(W, H, null);
+    fb3dEngine.lastVP = VP;
+
+    const ratioOfFret = (f) => fb3dEngine.ratioOfFret(f);
+    const fretRatio = fb3dEngine.fretRatio.slice();
+    const neckHalfLen = fb3dEngine.neckHalfLen;
+    const nutHalfNeck = fb3dEngine.nutHalfNeck;
+    const endHalfNeck = fb3dEngine.endHalfNeck;
+    const wxAtRatio = (t) => fb3dEngine.wxAtRatio(t);
+    const halfNeckAt = (t) => fb3dEngine.halfNeckAt(t);
+    const halfStrAt = (t) => fb3dEngine.halfStrAt(t);
+    const strYWorld = (sIdx, t) => fb3dEngine.strY(sIdx, t);
+
+    const project3D = (wx, wy, wz = 0) => {
+      const p = fb3dEngine.projectWorld(wx, wy, wz, W, H, true);
+      return { x: p.x, y: p.y, scale: p.scale, depth: p.z, p3: [wx, wy, wz] };
+    };
+    const noteWorldCoord = (sIdx, fNum) => {
+      if (fNum <= 0) {
+        return { wx: wxAtRatio(0) + dirSign * -18, wy: strYWorld(sIdx, 0), t: 0 };
+      }
+      const clamped = Math.min(frets, fNum);
+      const lo = Math.floor(clamped);
+      const hi = Math.min(frets, lo + 1);
+      const frac = clamped - lo;
+      const tLo = lo === 0 ? 0 : (ratioOfFret(lo - 1) + ratioOfFret(lo)) / 2;
+      const tHi = (ratioOfFret(hi - 1) + ratioOfFret(hi)) / 2;
+      const t = tLo + (tHi - tLo) * frac;
+      return { wx: wxAtRatio(t), wy: strYWorld(sIdx, t), t };
+    };
+    const projectNote = (sIdx, fNum, wz = 2.0) => {
+      const { wx, wy, t } = noteWorldCoord(sIdx, fNum);
+      const p = project3D(wx, wy, wz);
+      return { cx: p.x, cy: p.y, scale: p.scale, wx, wy, t };
+    };
+    const fretX = fretRatio.map(t => project3D(wxAtRatio(t), 0, 0).x);
+    const stringY = (sIdx, fNum = 7) => projectNote(sIdx, fNum, 2.0).cy;
+    const fretCenterX = (fNum) => projectNote(Math.floor(numStrings / 2), fNum, 2.0).cx;
+
+    fretboardGeom = {
+      fretX, fretRatio, stringY, fretCenterX, project3D, projectNote, noteWorldCoord,
+      wxAtRatio, halfNeckAt, halfStrAt, strYWorld, ratioOfFret, dirSign,
+      nutHalfNeck, endHalfNeck, neckHalfLen,
+      is3D, tiltRad, yawRad, fbZoom, fbPanX, fbPanY, W, H, neckH: H, fullH: H, frets, numStrings, cyScreen, showHandArea,
+      isWebGL: true
+    };
+
+    const defs = document.createElementNS(ns, "defs");
+    defs.innerHTML = `
+      <linearGradient id="rhythmPillarGrad" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0%" stop-color="#facc15" stop-opacity="0.52"/>
+        <stop offset="55%" stop-color="#facc15" stop-opacity="0.18"/>
+        <stop offset="100%" stop-color="#facc15" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="rhythmLaserGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#facc15"/>
+        <stop offset="55%" stop-color="#38bdf8"/>
+        <stop offset="100%" stop-color="#c084fc"/>
+      </linearGradient>
+      <filter id="glow3dSoft" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="3.5" result="blur"/>
+        <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    `;
+    fb.appendChild(defs);
+
+    const rhythmBackLayer = document.createElementNS(ns, "g");
+    rhythmBackLayer.setAttribute("id", "fretboardRhythmBackLayer");
+    rhythmBackLayer.style.pointerEvents = "none";
+    fb.appendChild(rhythmBackLayer);
+
+    const isChordMode = (guideMode === "chord");
+    const isLickMode = (guideMode === "lick" && currentInstrument !== "bass");
+    if (!isChordMode) {
+      voicingMode = false;
+      currentVoicing = null;
+    }
+    currentChordPcs = isChordMode ? getChordPcs(rootPc, chordTypeVal) : [];
+
+    const activeLickSteps = (isLickMode && typeof getResolvedLickSteps === "function") ? getResolvedLickSteps() : [];
+    const lickStepAtPos = new Map();
+    activeLickSteps.forEach(st => {
+      const k = `${st.s}_${st.fret}`;
+      if (!lickStepAtPos.has(k)) lickStepAtPos.set(k, st);
+    });
+
+    const spiderRhythmRange = (appMode === "rhythm" && rhythmDrillId === "spider")
+      ? (() => {
+          const sf = Math.max(1, getFretBoxRange(rhythmBoxId)[0]);
+          return [sf, Math.min(24, sf + 3)];
+        })()
+      : null;
+
+    const puckRyScale = is3D ? Math.max(0.48, Math.abs(Math.cos(tiltRad)) * 0.88) : 1.0;
+
+    for (let s = 0; s < numStrings; s++) {
+      const openMidi = strings[s];
+      for (let f = 0; f <= frets; f++) {
+        const midi = openMidi + f;
+        const notePc = pc(midi);
+        const isRoot = (notePc === rootPc);
+        const inCurrentScale = inScale(midi);
+        const inCurrentChord = isChordMode && currentChordPcs.includes(notePc);
+        const lickStepHere = lickStepAtPos.get(`${s}_${f}`) || null;
+        const inSpiderDrill = spiderRhythmRange && f >= spiderRhythmRange[0] && f <= spiderRhythmRange[1];
+        const inJamGuideHere = isJamPlaying && !isLickMode && jamGuideTonePcs.includes(notePc);
+        const isVisibleTone = isChordMode
+          ? inCurrentChord
+          : (inCurrentScale || Boolean(lickStepHere) || Boolean(inSpiderDrill) || inJamGuideHere);
+
+        let isVoicingNote = false;
+        if (voicingMode && currentVoicing && currentInstrument !== "bass") {
+          const targetFret = currentVoicing.frets[s];
+          if (targetFret !== null && targetFret === f) isVoicingNote = true;
+        }
+        if (voicingMode && !isVoicingNote) continue;
+        if (!isVisibleTone && !voicingMode) continue;
+
+        const pTop = projectNote(s, f, 2.0);
+        const rMm = f >= 21 ? 3.4 : (f >= 16 ? 3.9 : (f >= 11 ? 4.4 : 4.9));
+        const rx = rMm * 1.45 * pTop.scale;
+        const ry = rx * puckRyScale * (numStrings === 4 ? 1.16 : 0.94);
+        const fingerNum = lickStepHere
+          ? lickStepHere.finger
+          : (inSpiderDrill ? Math.min(4, Math.max(1, f - spiderRhythmRange[0] + 1)) : getRecommendedFinger(s, f));
+
+        const g = document.createElementNS(ns, "g");
+        let classes = "note-dot";
+        if (isRoot) classes += " is-root";
+        const interval = pc(midi - rootPc);
+        if (currentInstrument === "bass" && interval === 7) classes += " is-fifth";
+        g.setAttribute("class", classes);
+        g.setAttribute("data-midi", midi);
+        g.setAttribute("data-pc", notePc);
+        g.setAttribute("data-str", s);
+        g.setAttribute("data-fret", f);
+        g.setAttribute("data-cx", pTop.cx.toFixed(1));
+        g.setAttribute("data-cy", pTop.cy.toFixed(1));
+        g.setAttribute("data-finger", fingerNum);
+
+        const cap = document.createElementNS(ns, "ellipse");
+        cap.setAttribute("class", "note-cap");
+        cap.setAttribute("cx", pTop.cx.toFixed(1));
+        cap.setAttribute("cy", pTop.cy.toFixed(1));
+        cap.setAttribute("rx", rx.toFixed(1));
+        cap.setAttribute("ry", ry.toFixed(1));
+        cap.setAttribute("fill", "transparent");
+        g.appendChild(cap);
+
+        const text = document.createElementNS(ns, "text");
+        text.setAttribute("x", pTop.cx.toFixed(1));
+        text.setAttribute("y", (pTop.cy + 3.4).toFixed(1));
+        let label = NOTE[notePc];
+        if (labelMode === "deg") label = DEG[interval];
+        else if (labelMode === "finger") label = FINGER_BADGES[fingerNum] || String(fingerNum);
+        text.textContent = label;
+        g.appendChild(text);
+
+        fb.appendChild(g);
+        fretboardNoteElements.push(g);
+      }
+    }
+
+    const approachRing = document.createElementNS(ns, "ellipse");
+    approachRing.setAttribute("id", "rhythmApproachRing");
+    approachRing.setAttribute("class", "rhythm-approach-ring");
+    approachRing.style.display = "none";
+    fb.appendChild(approachRing);
+
+    const rhythmFrontLayer = document.createElementNS(ns, "g");
+    rhythmFrontLayer.setAttribute("id", "fretboardRhythmFrontLayer");
+    rhythmFrontLayer.style.pointerEvents = "none";
+    fb.appendChild(rhythmFrontLayer);
+    return;
+  }
 
   // SVG <defs> for 3D Guitar Neck Woods, Pearloid Inlays, Lighting, & Rhythm Gradients
   const defs = document.createElementNS(ns, "defs");
@@ -1278,37 +2104,44 @@ function renderStaticFretboard() {
       <stop offset="55%" stop-color="#38bdf8"/>
       <stop offset="100%" stop-color="#c084fc"/>
     </linearGradient>
-    <linearGradient id="coachDigit" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="rgba(14, 145, 218, 0.56)"/>
-      <stop offset="50%" stop-color="rgba(56, 189, 248, 0.34)"/>
-      <stop offset="100%" stop-color="rgba(186, 230, 253, 0.64)"/>
+    <linearGradient id="palmDorsalGrad" gradientUnits="userSpaceOnUse" x1="0" y1="120" x2="0" y2="300">
+      <stop offset="0%" stop-color="#73ccf8"/>
+      <stop offset="45%" stop-color="#338ec4"/>
+      <stop offset="100%" stop-color="#114d75"/>
+    </linearGradient>
+    <linearGradient id="thumbSideGrad" gradientUnits="userSpaceOnUse" x1="0" y1="250" x2="0" y2="320">
+      <stop offset="0%" stop-color="#7cd0fa"/>
+      <stop offset="55%" stop-color="#3d97cc"/>
+      <stop offset="100%" stop-color="#15547d"/>
+    </linearGradient>
+    <linearGradient id="coachFingerGrad1" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100">
+      <stop offset="0%" stop-color="#5cb6ea"/>
+      <stop offset="32%" stop-color="#9ce0ff"/>
+      <stop offset="66%" stop-color="#459cd0"/>
+      <stop offset="100%" stop-color="#195a86"/>
+    </linearGradient>
+    <linearGradient id="coachFingerGrad2" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100">
+      <stop offset="0%" stop-color="#5cb6ea"/>
+      <stop offset="32%" stop-color="#9ce0ff"/>
+      <stop offset="66%" stop-color="#459cd0"/>
+      <stop offset="100%" stop-color="#195a86"/>
+    </linearGradient>
+    <linearGradient id="coachFingerGrad3" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100">
+      <stop offset="0%" stop-color="#5cb6ea"/>
+      <stop offset="32%" stop-color="#9ce0ff"/>
+      <stop offset="66%" stop-color="#459cd0"/>
+      <stop offset="100%" stop-color="#195a86"/>
+    </linearGradient>
+    <linearGradient id="coachFingerGrad4" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100">
+      <stop offset="0%" stop-color="#5cb6ea"/>
+      <stop offset="32%" stop-color="#9ce0ff"/>
+      <stop offset="66%" stop-color="#459cd0"/>
+      <stop offset="100%" stop-color="#195a86"/>
     </linearGradient>
     <linearGradient id="coachBehind" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="rgba(56, 189, 248, 0.46)"/>
       <stop offset="100%" stop-color="rgba(14, 116, 144, 0.16)"/>
     </linearGradient>
-    <linearGradient id="forearmFadeGrad" gradientUnits="userSpaceOnUse" x1="470" y1="285" x2="535" y2="425">
-      <stop offset="0%" stop-color="white" stop-opacity="1"/>
-      <stop offset="48%" stop-color="white" stop-opacity="0.88"/>
-      <stop offset="100%" stop-color="white" stop-opacity="0"/>
-    </linearGradient>
-    <mask id="forearmFadeMask">
-      <rect id="forearmFadeMaskRect" x="-1500" y="-1500" width="4060" height="3430" fill="url(#forearmFadeGrad)"/>
-    </mask>
-    <linearGradient id="thumbBlendGrad" gradientUnits="userSpaceOnUse" x1="250" y1="260" x2="250" y2="220">
-      <stop offset="0%" stop-color="white" stop-opacity="0"/>
-      <stop offset="65%" stop-color="white" stop-opacity="0.90"/>
-      <stop offset="100%" stop-color="white" stop-opacity="1"/>
-    </linearGradient>
-    <mask id="thumbBlendMask">
-      <rect id="thumbBlendMaskRect" x="-1500" y="-1500" width="4060" height="3430" fill="url(#thumbBlendGrad)"/>
-    </mask>
-    <filter id="palmSmoothFilter" x="-15%" y="-15%" width="130%" height="130%">
-      <feGaussianBlur stdDeviation="2.8"/>
-    </filter>
-    <clipPath id="palmClip">
-      <path id="palmClipPath" d=""/>
-    </clipPath>
     <filter id="glowYellowHand" x="-80%" y="-80%" width="260%" height="260%">
       <feGaussianBlur stdDeviation="5.0" result="blur"/>
       <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
@@ -1825,11 +2658,26 @@ function renderStaticFretboard() {
   // LAYER 5: Scale/Chord Notes as 3D Beveled Cylinder Pucks (Sorted Back -> Front)
   // ==============================================================
   const isChordMode = (guideMode === "chord");
+  const isLickMode = (guideMode === "lick" && currentInstrument !== "bass");
   if (!isChordMode) {
     voicingMode = false;
     currentVoicing = null;
   }
   currentChordPcs = isChordMode ? getChordPcs(rootPc, chordTypeVal) : [];
+
+  const activeLickSteps = (isLickMode && typeof getResolvedLickSteps === "function") ? getResolvedLickSteps() : [];
+  const lickStepAtPos = new Map();
+  activeLickSteps.forEach(st => {
+    const k = `${st.s}_${st.fret}`;
+    if (!lickStepAtPos.has(k)) lickStepAtPos.set(k, st);
+  });
+
+  const spiderRhythmRange = (appMode === "rhythm" && rhythmDrillId === "spider")
+    ? (() => {
+        const sf = Math.max(1, getFretBoxRange(rhythmBoxId)[0]);
+        return [sf, Math.min(24, sf + 3)];
+      })()
+    : null;
 
   const puckRyScale = is3D ? Math.max(0.48, Math.abs(Math.cos(tiltRad)) * 0.84) : 1.0;
 
@@ -1842,7 +2690,12 @@ function renderStaticFretboard() {
       const isRoot = (notePc === rootPc);
       const inCurrentScale = inScale(midi);
       const inCurrentChord = isChordMode && currentChordPcs.includes(notePc);
-      const isVisibleTone = isChordMode ? inCurrentChord : inCurrentScale;
+      const lickStepHere = lickStepAtPos.get(`${s}_${f}`) || null;
+      const inSpiderDrill = spiderRhythmRange && f >= spiderRhythmRange[0] && f <= spiderRhythmRange[1];
+      const inJamGuideHere = isJamPlaying && !isLickMode && jamGuideTonePcs.includes(notePc);
+      const isVisibleTone = isChordMode
+        ? inCurrentChord
+        : (inCurrentScale || Boolean(lickStepHere) || Boolean(inSpiderDrill) || inJamGuideHere);
 
       let isVoicingNote = false;
       if (voicingMode && currentVoicing && currentInstrument !== "bass") {
@@ -1857,7 +2710,9 @@ function renderStaticFretboard() {
       const pTop = projectNote(s, f, is3D ? 7.2 : 0);
       const rx = (f >= 12 ? 9.2 : 10.2) * pTop.scale;
       const ry = rx * puckRyScale;
-      const fingerNum = getRecommendedFinger(s, f);
+      const fingerNum = lickStepHere
+        ? lickStepHere.finger
+        : (inSpiderDrill ? Math.min(4, Math.max(1, f - spiderRhythmRange[0] + 1)) : getRecommendedFinger(s, f));
 
       const g = document.createElementNS(ns, "g");
       let classes = "note-dot";
@@ -1943,8 +2798,8 @@ function renderStaticFretboard() {
   rhythmFrontLayer.style.pointerEvents = "none";
   fb.appendChild(rhythmFrontLayer);
 
-  // 3D Camera Orbit Axis Gizmo in top-right corner when 3D view is active
-  if (is3D) {
+  // 3D Camera Orbit Axis Gizmo in top-right corner when Detailed Coach HUD is enabled
+  if (is3D && showDetailedCoachHud) {
     const gx = 1016, gy = 40;
     const gBox = document.createElementNS(ns, "g");
     gBox.setAttribute("opacity", "0.9");
@@ -1979,21 +2834,21 @@ function renderStaticFretboard() {
 
 function updateStringVibrationOverlay(rNow) {
   const layer = $("fretboardStringVibeLayer");
-  if (!layer || !fretboardGeom) return;
+  if (!layer || !fretboardGeom || fretboardGeom.isWebGL) return;
   layer.innerHTML = "";
   if (!fretboardGeom.is3D) return;
 
-  let activeS = null, activeFret = 0, vibeColor = "#facc15";
+  let activeS = null, activeFret = 0, vibeColor = currentNeckWood === "maple" ? "#1d4ed8" : "#facc15";
   if (appMode === "rhythm" && rNow) {
     activeS = rNow.s;
     activeFret = rNow.fret;
-    vibeColor = FINGER_COLORS[rNow.finger] || "#facc15";
+    vibeColor = currentNeckWood === "maple" ? "#1d4ed8" : (FINGER_COLORS[rNow.finger] || "#facc15");
   } else if (litPcs.length > 0) {
     const hitDot = fretboardNoteElements.find(g => litPcs.includes(parseInt(g.getAttribute("data-pc"), 10)));
     if (hitDot) {
       activeS = parseInt(hitDot.getAttribute("data-str"), 10);
       activeFret = parseInt(hitDot.getAttribute("data-fret"), 10);
-      vibeColor = "#38bdf8";
+      vibeColor = currentNeckWood === "maple" ? "#1d4ed8" : "#38bdf8";
     }
   }
   if (activeS === null || activeS === undefined) return;
@@ -2027,7 +2882,216 @@ function updateStringVibrationOverlay(rNow) {
   layer.appendChild(pB);
 }
 
+function syncWebGL3DFretboard(nowRel = 0) {
+  if (!fb3dEngine || !fb3dEngine.ready || !fretboardGeom || !fretboardGeom.isWebGL) return;
+
+  const isChordVoicingActive = (guideMode === "chord" && voicingMode && currentVoicing && currentInstrument !== "bass");
+  const isLickHandActive = (guideMode === "lick" && currentInstrument !== "bass");
+  const showHand = (currentInstrument !== "bass") && (
+    fretboardGeom.is3D ||
+    (appMode === "rhythm") ||
+    (labelMode === "finger") ||
+    isChordVoicingActive ||
+    isLickHandActive ||
+    (hoveredFretNote !== null)
+  );
+
+  const activeBoxId = appMode === "rhythm" ? rhythmBoxId : (practiceBoxId === "all" ? "box1" : practiceBoxId);
+  const [boxMin, boxMax] = getFretBoxRange(activeBoxId);
+  const numStrings = strings.length;
+  const frets = fretboardGeom.frets || 24;
+
+  const activeNotes = [];
+  let visionIsBarre = false;
+  let primaryActive = null;
+
+  if (isRhythmPlaying && rhythmCurrentTarget) {
+    primaryActive = rhythmCurrentTarget;
+    activeNotes.push({
+      string: rhythmCurrentTarget.s + 1,
+      fret: rhythmCurrentTarget.fret,
+      finger: rhythmCurrentTarget.finger || 1,
+    });
+  } else if (isChordVoicingActive) {
+    const f1Frets = [];
+    for (let s = 0; s < numStrings; s++) {
+      const f = currentVoicing.frets[s];
+      if (f === null || f === undefined || f < 0) continue;
+      const fNum = (currentVoicing.fingers && currentVoicing.fingers[s]) ? currentVoicing.fingers[s] : getRecommendedFinger(s, f);
+      if (f > 0 && fNum === 1) f1Frets.push(f);
+      activeNotes.push({
+        string: s + 1,
+        fret: f,
+        finger: fNum,
+      });
+    }
+    if (f1Frets.length >= 2) {
+      const minF = Math.min(...f1Frets);
+      if (f1Frets.filter(x => x === minF).length >= 2) {
+        visionIsBarre = true;
+        activeNotes.forEach(n => {
+          if (n.fret === minF && n.finger === 1) n.is_barre = true;
+        });
+      }
+    }
+    primaryActive = hoveredFretNote || activeNotes.find(n => n.fret > 0) || activeNotes[0] || null;
+  } else if (appMode === "rhythm") {
+    const previewChart = getCachedRhythmPreviewChart();
+    const cand = hoveredFretNote || previewChart[0] || null;
+    if (cand) {
+      primaryActive = cand;
+      activeNotes.push({ string: cand.s + 1, fret: cand.fret, finger: cand.finger || 1 });
+    }
+  } else if (hoveredFretNote) {
+    primaryActive = hoveredFretNote;
+    activeNotes.push({
+      string: hoveredFretNote.s + 1,
+      fret: hoveredFretNote.fret,
+      finger: hoveredFretNote.finger || 1,
+    });
+  } else if (isLickHandActive && typeof getResolvedLickSteps === "function") {
+    const lSteps = getResolvedLickSteps();
+    const sIdx = isLickChallengeActive
+      ? Math.min(lickChallengeStepIdx, Math.max(0, lSteps.length - 1))
+      : Math.min(lickPreviewStepIdx, Math.max(0, lSteps.length - 1));
+    const st = lSteps[sIdx] || lSteps[0] || null;
+    if (st) {
+      primaryActive = st;
+      activeNotes.push({ string: st.s + 1, fret: st.fret, finger: st.finger || 1 });
+    }
+  } else if (litPcs && litPcs.length > 0) {
+    const playedPc = litPcs[0];
+    const matchDot = fretboardNoteElements.find(g => parseInt(g.getAttribute("data-pc"), 10) === playedPc);
+    if (matchDot) {
+      const s = parseInt(matchDot.getAttribute("data-str"), 10);
+      const fret = parseInt(matchDot.getAttribute("data-fret"), 10);
+      const finger = parseInt(matchDot.getAttribute("data-finger"), 10);
+      primaryActive = { s, fret, finger, pc: playedPc };
+      activeNotes.push({ string: s + 1, fret, finger: finger || 1 });
+    }
+  } else if (selectedTheoryPc !== null) {
+    const bStart = Math.max(1, boxMin === 0 ? 1 : boxMin);
+    const bEnd = Math.min(frets, Math.max(bStart + 3, boxMax));
+    const strPref = [2, 3, 1, 4, 5, 0].filter(s => s < numStrings);
+    let selCand = null;
+    for (const s of strPref) {
+      for (let f = bStart; f <= bEnd; f++) {
+        if (pc(strings[s] + f) === selectedTheoryPc) {
+          const recF = getRecommendedFinger(s, f, activeBoxId);
+          selCand = { s, fret: f, finger: (recF >= 1 && recF <= 4) ? recF : 1, pc: selectedTheoryPc };
+          break;
+        }
+      }
+      if (selCand) break;
+    }
+    if (selCand) {
+      primaryActive = selCand;
+      activeNotes.push({ string: selCand.s + 1, fret: selCand.fret, finger: selCand.finger });
+    }
+  }
+
+  // Idle 3D Coach Preview on guitar so hand shows naturally inside active box
+  if (!primaryActive && !isChordVoicingActive && showHand) {
+    const bStart = Math.max(1, boxMin === 0 ? 1 : boxMin);
+    const bEnd = Math.min(frets, Math.max(bStart + 3, boxMax));
+    const strPref = [2, 3, 1, 4, 5, 0].filter(s => s < numStrings);
+    let bestCand = null;
+    for (const wantRoot of [true, false]) {
+      for (const s of strPref) {
+        for (let f = bStart; f <= bEnd; f++) {
+          const m = strings[s] + f;
+          if (!inScale(m)) continue;
+          const p = pc(m);
+          if (wantRoot && p !== rootPc) continue;
+          const recF = getRecommendedFinger(s, f, activeBoxId);
+          bestCand = { s, fret: f, finger: (recF >= 1 && recF <= 4) ? recF : 1, pc: p, isIdlePreview: true };
+          break;
+        }
+        if (bestCand) break;
+      }
+      if (bestCand) break;
+    }
+    if (bestCand) {
+      primaryActive = bestCand;
+      activeNotes.push({ string: bestCand.s + 1, fret: bestCand.fret, finger: bestCand.finger });
+    }
+  }
+
+  if (primaryActive) {
+    const sIdx = primaryActive.s !== undefined ? primaryActive.s : (primaryActive.string - 1);
+    const fVal = primaryActive.fret;
+    lastCoachActiveTarget = {
+      s: sIdx,
+      fret: fVal,
+      finger: primaryActive.finger,
+      pc: primaryActive.pc !== undefined ? primaryActive.pc : (strings[sIdx] !== undefined ? pc(strings[sIdx] + fVal) : 0),
+      midi: (strings[sIdx] !== undefined && fVal !== undefined) ? (strings[sIdx] + fVal) : primaryActive.midi,
+    };
+  } else {
+    lastCoachActiveTarget = null;
+  }
+
+  // Build 3D puck descriptors directly from current fretboardNoteElements
+  const pucks = [];
+  for (let i = 0; i < fretboardNoteElements.length; i++) {
+    const g = fretboardNoteElements[i];
+    const s = parseInt(g.getAttribute("data-str"), 10);
+    const fret = parseInt(g.getAttribute("data-fret"), 10);
+    const fingerNum = parseInt(g.getAttribute("data-finger"), 10);
+    const tEl = g.querySelector("text");
+    pucks.push({
+      s,
+      fret,
+      label: tEl ? tEl.textContent : "",
+      isRoot: g.classList.contains("is-root"),
+      isLit: g.classList.contains("is-lit"),
+      isJamGuide: g.classList.contains("is-jam-guide") || g.classList.contains("is-jam-root"),
+      isRhythmNow: g.classList.contains("is-rhythm-target"),
+      isRhythmNext: g.classList.contains("is-rhythm-next"),
+      isBoxDim: g.classList.contains("is-box-dim"),
+      fingerColor: (labelMode === "finger" && FINGER_COLORS[fingerNum]) ? FINGER_COLORS[fingerNum] : null,
+    });
+  }
+
+  fb3dEngine.setMaxFrets(frets);
+  fb3dEngine.setNumStrings(numStrings);
+  if (typeof fb3dEngine.setGuitarType === "function") fb3dEngine.setGuitarType(currentGuitarBody);
+  else fb3dEngine.guitarType = currentGuitarBody;
+  fb3dEngine.wood = currentNeckWood;
+  fb3dEngine.leftHand = isLeftHand;
+  fb3dEngine.capoFret = currentInstrument === "bass" ? 0 : capoFret;
+  fb3dEngine.tiltDeg = fbTiltDeg;
+  fb3dEngine.yawDeg = fbYawDeg;
+  fb3dEngine.zoom = fbZoom;
+  fb3dEngine.panX = fbPanX;
+  fb3dEngine.panY = fbPanY;
+  fb3dEngine.hudMode = coachHudMode;
+  if (typeof fb3dEngine.setHandOpacity === "function") fb3dEngine.setHandOpacity(currentHandOpacity);
+  else fb3dEngine.handOpacity = currentHandOpacity;
+
+  fb3dEngine.render({
+    activeNotes,
+    pucks,
+    tuningMidi: strings,
+    guitarType: currentGuitarBody,
+    handOpacity: currentHandOpacity,
+    tSec: nowRel || (performance.now() * 0.001),
+    isPlaying: isRhythmPlaying || isAutoDemoPlaying || litPcs.length > 0,
+    showHand,
+    visionIsBarre,
+    visionFretWindow: [Math.max(1, boxMin === 0 ? 1 : boxMin), Math.min(frets, boxMax)],
+    labels: {
+      thumbGrip: t("thumbGripNeck"),
+      thumbBehind: t("thumbBehindNeck"),
+    },
+  });
+}
+
 function renderFretboardHandOverlay(nowRel = 0) {
+  if (fretboardGeom && fretboardGeom.isWebGL && fb3dEngine && fb3dEngine.ready) {
+    syncWebGL3DFretboard(nowRel);
+    return;
+  }
   const behindLayer = $("fretboardHandBehindNeckLayer");
   const backLayer = $("fretboardHandBackLayer");
   const tipLayer = $("fretboardHandTipLayer");
@@ -2039,7 +3103,8 @@ function renderFretboardHandOverlay(nowRel = 0) {
   tipLayer.innerHTML = "";
 
   const isChordVoicingActive = (guideMode === "chord" && voicingMode && currentVoicing && currentInstrument !== "bass");
-  const shouldShowHand = (fretboardGeom.is3D && currentInstrument !== "bass") || (appMode === "rhythm") || (labelMode === "finger") || isChordVoicingActive || (hoveredFretNote !== null);
+  const isLickHandActive = (guideMode === "lick" && currentInstrument !== "bass");
+  const shouldShowHand = (fretboardGeom.is3D && currentInstrument !== "bass") || (appMode === "rhythm") || (labelMode === "finger") || isChordVoicingActive || isLickHandActive || (hoveredFretNote !== null);
 
   if (fb) {
     fb.querySelectorAll(".fret-num").forEach(el => {
@@ -2054,7 +3119,7 @@ function renderFretboardHandOverlay(nowRel = 0) {
   }
 
   const {
-    W = 1060, H = 430, frets, numStrings, dirSign = 1,
+    W = 1060, H = 430, frets, numStrings, dirSign = 1, neckHalfLen = 370,
     project3D, projectNote, noteWorldCoord, wxAtRatio, halfNeckAt, strYWorld, ratioOfFret,
     is3D, tiltRad
   } = fretboardGeom;
@@ -2074,7 +3139,7 @@ function renderFretboardHandOverlay(nowRel = 0) {
   };
 
   // Highlight active box range or fall back cleanly for Scale / Chord / Rhythm
-  const activeBoxId = appMode === "rhythm" ? rhythmBoxId : "box1";
+  const activeBoxId = appMode === "rhythm" ? rhythmBoxId : (practiceBoxId === "all" ? "box1" : practiceBoxId);
   let [boxMin, boxMax] = getFretBoxRange(activeBoxId);
 
   // 1. Determine active finger target(s), next target, and optional Barre chord info
@@ -2155,6 +3220,17 @@ function renderFretboardHandOverlay(nowRel = 0) {
     primaryActive = hoveredFretNote;
     if (primaryActive.fret === 0) openStringTarget = primaryActive;
     else if (primaryActive.finger >= 1 && primaryActive.finger <= 4) activeByFinger[primaryActive.finger] = primaryActive;
+  } else if (isLickHandActive && typeof getResolvedLickSteps === "function") {
+    const lSteps = getResolvedLickSteps();
+    const sIdx = isLickChallengeActive
+      ? Math.min(lickChallengeStepIdx, Math.max(0, lSteps.length - 1))
+      : Math.min(lickPreviewStepIdx, Math.max(0, lSteps.length - 1));
+    primaryActive = lSteps[sIdx] || lSteps[0] || null;
+    nextTarget = lSteps[sIdx + 1] || null;
+    if (primaryActive) {
+      if (primaryActive.fret === 0) openStringTarget = primaryActive;
+      else if (primaryActive.finger >= 1 && primaryActive.finger <= 4) activeByFinger[primaryActive.finger] = primaryActive;
+    }
   } else if (litPcs && litPcs.length > 0) {
     const playedPc = litPcs[0];
     const matchDot = fretboardNoteElements.find(g => parseInt(g.getAttribute("data-pc"), 10) === playedPc);
@@ -2306,465 +3382,61 @@ function renderFretboardHandOverlay(nowRel = 0) {
     return noteWorldCoord(sIdx, fCont);
   };
 
-  // Scale digit radii gently with local fret width so upper frets never crowd together
+  // Scale digit radii gently with local fret width while preserving natural human thickness
   const anchorInt = Math.max(1, Math.min(frets - 1, Math.round(anchorF)));
   const localFretSpan = Math.abs(wxAtRatio(ratioOfFret(anchorInt)) - wxAtRatio(ratioOfFret(anchorInt - 1)));
-  const rScale = Math.max(0.72, Math.min(1.02, localFretSpan / 62));
+  const rScale = Math.max(0.78, Math.min(1.04, localFretSpan / 58));
+  const wScale = 0.52 + 0.48 * rScale;
 
-  // 3. 3D Catmull-Rom Tube Helper (IK Coach Style 2안)
-  function buildTubePoints(nodes, samplesPerSeg = 8) {
-    const dense = [];
-    for (let i = 0; i < nodes.length - 1; i++) {
-      const p0 = nodes[Math.max(0, i - 1)];
-      const p1 = nodes[i];
-      const p2 = nodes[i + 1];
-      const p3 = nodes[Math.min(nodes.length - 1, i + 2)];
-      for (let s = 0; s < samplesPerSeg; s++) {
-        const u = s / samplesPerSeg;
-        const u2 = u * u, u3 = u2 * u;
-        const cr = (a, b, c, d) => 0.5 * ((2 * b) + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * u2 + (-a + 3 * b - 3 * c + d) * u3);
-        dense.push({
-          wx: cr(p0.wx, p1.wx, p2.wx, p3.wx),
-          wy: cr(p0.wy, p1.wy, p2.wy, p3.wy),
-          wz: cr(p0.wz, p1.wz, p2.wz, p3.wz),
-          r: cr(p0.r, p1.r, p2.r, p3.r)
-        });
+  // 3. Twist-Free Tangent-Capsule & Joint-Sphere Union + Smooth Bezier Helpers
+  const drawCapsuleSegment = (parent, p1, r1, p2, r2, fill) => {
+    const dx = p2.x - p1.x, dy = p2.y - p1.y;
+    const d = Math.hypot(dx, dy);
+    if (d > Math.abs(r1 - r2) + 0.25) {
+      const ux = dx / d, uy = dy / d, vx = -uy, vy = ux;
+      const cosB = Math.max(-0.98, Math.min(0.98, (r1 - r2) / d));
+      const sinB = Math.sqrt(Math.max(0, 1 - cosB * cosB));
+      const n1x = ux * cosB + vx * sinB, n1y = uy * cosB + vy * sinB;
+      const n2x = ux * cosB - vx * sinB, n2y = uy * cosB - vy * sinB;
+      svgEl("polygon", {
+        points: `${(p1.x + r1 * n1x).toFixed(1)},${(p1.y + r1 * n1y).toFixed(1)} ${(p2.x + r2 * n1x).toFixed(1)},${(p2.y + r2 * n1y).toFixed(1)} ${(p2.x + r2 * n2x).toFixed(1)},${(p2.y + r2 * n2y).toFixed(1)} ${(p1.x + r1 * n2x).toFixed(1)},${(p1.y + r1 * n2y).toFixed(1)}`,
+        fill
+      }, parent);
+    }
+    svgEl("circle", { cx: p1.x.toFixed(1), cy: p1.y.toFixed(1), r: Math.max(0.5, r1).toFixed(1), fill }, parent);
+    svgEl("circle", { cx: p2.x.toFixed(1), cy: p2.y.toFixed(1), r: Math.max(0.5, r2).toFixed(1), fill }, parent);
+  };
+
+  const drawUnifiedChain = (parentGroup, projPts, fillMain, rimColor, rimW) => {
+    if (rimW > 0 && rimColor) {
+      for (let i = 0; i < projPts.length - 1; i++) {
+        drawCapsuleSegment(parentGroup, projPts[i], projPts[i].pr + rimW, projPts[i + 1], projPts[i + 1].pr + rimW, rimColor);
       }
     }
-    dense.push(nodes[nodes.length - 1]);
-    return dense;
-  }
-
-  function tubeOutlineSvgPath(dense, capStart = true, capEnd = true) {
-    const pts = dense.map(p => ({ ...project3D(p.wx, p.wy, p.wz), r3: p.r }));
-    const left = [], right = [];
-    for (let i = 0; i < pts.length; i++) {
-      const prev = pts[Math.max(0, i - 1)];
-      const next = pts[Math.min(pts.length - 1, i + 1)];
-      let dx = next.x - prev.x;
-      let dy = next.y - prev.y;
-      const len = Math.hypot(dx, dy) || 1;
-      dx /= len; dy /= len;
-      const nx = -dy, ny = dx;
-      const rad = pts[i].r3 * pts[i].scale;
-      left.push({ x: pts[i].x + nx * rad, y: pts[i].y + ny * rad });
-      right.push({ x: pts[i].x - nx * rad, y: pts[i].y - ny * rad });
+    for (let i = 0; i < projPts.length - 1; i++) {
+      drawCapsuleSegment(parentGroup, projPts[i], projPts[i].pr, projPts[i + 1], projPts[i + 1].pr, fillMain);
     }
-    const endP = pts[pts.length - 1], prevEnd = pts[pts.length - 2];
-    const ex = endP.x - prevEnd.x, ey = endP.y - prevEnd.y;
-    const elen = Math.hypot(ex, ey) || 1;
-    const eTip = {
-      x: endP.x + (ex / elen) * (endP.r3 * endP.scale * 0.94),
-      y: endP.y + (ey / elen) * (endP.r3 * endP.scale * 0.94)
-    };
-    const startP = pts[0], nextStart = pts[1];
-    const sx = startP.x - nextStart.x, sy = startP.y - nextStart.y;
-    const slen = Math.hypot(sx, sy) || 1;
-    const sTip = {
-      x: startP.x + (sx / slen) * (startP.r3 * startP.scale * 0.85),
-      y: startP.y + (sy / slen) * (startP.r3 * startP.scale * 0.85)
-    };
+  };
 
-    let d = `M ${left[0].x.toFixed(1)} ${left[0].y.toFixed(1)} `;
-    for (let i = 1; i < left.length; i++) d += `L ${left[i].x.toFixed(1)} ${left[i].y.toFixed(1)} `;
-    const rEnd = right[right.length - 1];
-    d += capEnd
-      ? `Q ${eTip.x.toFixed(1)} ${eTip.y.toFixed(1)} ${rEnd.x.toFixed(1)} ${rEnd.y.toFixed(1)} `
-      : `L ${rEnd.x.toFixed(1)} ${rEnd.y.toFixed(1)} `;
-    for (let i = right.length - 2; i >= 0; i--) d += `L ${right[i].x.toFixed(1)} ${right[i].y.toFixed(1)} `;
-    d += capStart
-      ? `Q ${sTip.x.toFixed(1)} ${sTip.y.toFixed(1)} ${left[0].x.toFixed(1)} ${left[0].y.toFixed(1)} Z`
-      : "Z";
-    return { d, pts };
-  }
-
-  function renderDigit3D(dense, opts) {
-    const gAttrs = opts.isThumb ? { mask: "url(#thumbBlendMask)" } : {};
-    const g = svgEl("g", gAttrs, tipLayer);
-    const { d, pts } = tubeOutlineSvgPath(dense, !opts.isThumb, true);
-    const col = opts.color || "#7dd3fc";
-    const isLifted = !opts.isThumb && !opts.isActive;
-    const strokeCol = isLifted ? "rgba(125, 211, 252, 0.54)" : "rgba(125, 211, 252, 0.88)";
-    const sw = isLifted ? "1.25" : (opts.isActive ? "1.9" : "1.45");
-
-    svgEl("path", {
-      d, fill: "url(#coachDigit)",
-      stroke: opts.isThumb ? "none" : strokeCol,
-      "stroke-width": sw,
-      "stroke-linejoin": "round",
-      opacity: opts.isThumb ? "0.94" : (opts.isActive ? "0.95" : "0.58")
-    }, g);
-
-    // Thumb outer shaft/tip rim omitting proximal base so it melts seamlessly into 3D Thenar dome
-    if (opts.isThumb && pts.length > 10) {
-      const subPts = pts.slice(8);
-      const subLeft = [], subRight = [];
-      for (let i = 0; i < subPts.length; i++) {
-        const prev = subPts[Math.max(0, i - 1)], next = subPts[Math.min(subPts.length - 1, i + 1)];
-        let dx = next.x - prev.x, dy = next.y - prev.y;
-        const len = Math.hypot(dx, dy) || 1;
-        dx /= len; dy /= len;
-        const nx = -dy, ny = dx, rad = subPts[i].r3 * subPts[i].scale;
-        subLeft.push({ x: subPts[i].x + nx * rad, y: subPts[i].y + ny * rad });
-        subRight.push({ x: subPts[i].x - nx * rad, y: subPts[i].y - ny * rad });
-      }
-      const eP = subPts[subPts.length - 1], pEP = subPts[subPts.length - 2];
-      const ex = eP.x - pEP.x, ey = eP.y - pEP.y, elen = Math.hypot(ex, ey) || 1;
-      const eTip = { x: eP.x + (ex / elen) * (eP.r3 * eP.scale * 0.94), y: eP.y + (ey / elen) * (eP.r3 * eP.scale * 0.94) };
-      const lCut = dirSign > 0 ? Math.floor(subLeft.length * 0.20) : 0;
-      const rCut = dirSign > 0 ? 0 : Math.floor(subRight.length * 0.20);
-      let rimD = `M ${subLeft[lCut].x.toFixed(1)} ${subLeft[lCut].y.toFixed(1)} `;
-      for (let i = lCut + 1; i < subLeft.length; i++) rimD += `L ${subLeft[i].x.toFixed(1)} ${subLeft[i].y.toFixed(1)} `;
-      const rEnd = subRight[subRight.length - 1];
-      rimD += `Q ${eTip.x.toFixed(1)} ${eTip.y.toFixed(1)} ${rEnd.x.toFixed(1)} ${rEnd.y.toFixed(1)} `;
-      for (let i = subRight.length - 2; i >= rCut; i--) rimD += `L ${subRight[i].x.toFixed(1)} ${subRight[i].y.toFixed(1)} `;
-      svgEl("path", { d: rimD, fill: "none", stroke: strokeCol, "stroke-width": sw, "stroke-linecap": "round" }, g);
+  const smoothPath2D = (pts, closed = false) => {
+    if (!pts || pts.length < 2) return "";
+    const n = pts.length;
+    const getP = (i) => closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))];
+    let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)} `;
+    const segs = closed ? n : n - 1;
+    for (let i = 0; i < segs; i++) {
+      const p0 = getP(i - 1), p1 = getP(i), p2 = getP(i + 1), p3 = getP(i + 2);
+      const cp1x = p1.x + (p2.x - p0.x) / 6, cp1y = p1.y + (p2.y - p0.y) / 6;
+      const cp2x = p2.x - (p3.x - p1.x) / 6, cp2y = p2.y - (p3.y - p1.y) / 6;
+      d += `C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)} `;
     }
+    return closed ? d + "Z" : d;
+  };
 
-    // Subtle key light rim along proximal-to-distal surface
-    const pStart = pts[Math.floor(pts.length * 0.16)];
-    const pMid = pts[Math.floor(pts.length * 0.44)];
-    const pEnd = pts[Math.floor(pts.length * 0.72)];
-    svgEl("path", {
-      d: `M ${(pStart.x - 3).toFixed(1)} ${(pStart.y - 2).toFixed(1)} Q ${(pMid.x - 4).toFixed(1)} ${(pMid.y - 2).toFixed(1)} ${(pEnd.x - 2).toFixed(1)} ${(pEnd.y - 1).toFixed(1)}`,
-      fill: "none", stroke: "rgba(224, 242, 254, 0.68)",
-      "stroke-width": opts.isThumb ? "5.0" : "3.6", "stroke-linecap": "round", opacity: isLifted ? "0.24" : "0.40"
-    }, g);
-
-    // Colored PIP & DIP joint rings (2안) + soft translucent knuckle creases (4안)
-    if (!opts.isThumb) {
-      [0.34, 0.62].forEach(frac => {
-        const idx = Math.floor(pts.length * frac);
-        const jp = pts[idx];
-        const jNext = pts[Math.min(pts.length - 1, idx + 1)];
-        const ang = Math.atan2(jNext.y - jp.y, jNext.x - jp.x) * 180 / Math.PI + 90;
-        svgEl("ellipse", {
-          cx: jp.x.toFixed(1), cy: jp.y.toFixed(1),
-          rx: (jp.r3 * jp.scale * 0.94).toFixed(1), ry: (4.4 * jp.scale).toFixed(1),
-          transform: `rotate(${ang.toFixed(1)} ${jp.x.toFixed(1)} ${jp.y.toFixed(1)})`,
-          fill: "none", stroke: col, "stroke-width": isLifted ? "1.3" : "2.0", opacity: isLifted ? "0.46" : "0.94"
-        }, g);
-      });
-    }
-    const creFracs = opts.isThumb ? [0.46, 0.58] : [0.34, 0.56];
-    creFracs.forEach((frac, ci) => {
-      const idx = Math.floor(pts.length * frac);
-      const cp = pts[idx], cNext = pts[Math.min(pts.length - 1, idx + 1)];
-      const dx = cNext.x - cp.x, dy = cNext.y - cp.y, len = Math.hypot(dx, dy) || 1;
-      const nx = -dy / len, ny = dx / len, w = cp.r3 * cp.scale * (ci === 0 ? 0.48 : 0.40);
-      svgEl("path", {
-        d: `M ${(cp.x - nx * w).toFixed(1)} ${(cp.y - ny * w).toFixed(1)} Q ${(cp.x + dx * 0.12).toFixed(1)} ${(cp.y + dy * 0.12).toFixed(1)} ${(cp.x + nx * w).toFixed(1)} ${(cp.y + ny * w).toFixed(1)}`,
-        fill: "none", stroke: "rgba(186, 230, 253, 0.36)", "stroke-width": "1.2", "stroke-linecap": "round",
-        opacity: isLifted ? "0.55" : "1.0"
-      }, g);
-    });
-
-    // Anatomical Fingernail + Lunula (~78% along distal phalanx)
-    const nailIdx = Math.floor(pts.length * (opts.isThumb ? 0.78 : 0.78));
-    const np = pts[nailIdx];
-    const nPrev = pts[Math.max(0, nailIdx - 2)];
-    const angleDeg = Math.atan2(np.y - nPrev.y, np.x - nPrev.x) * 180 / Math.PI;
-    const nailW = np.r3 * np.scale * (opts.isThumb ? 1.24 : 0.96);
-    const nailH = np.r3 * np.scale * (opts.isThumb ? 1.12 : 0.98);
-    const ng = svgEl("g", {
-      transform: `translate(${np.x.toFixed(1)} ${np.y.toFixed(1)}) rotate(${angleDeg.toFixed(1)})`,
-      opacity: isLifted ? "0.62" : "1.0"
-    }, g);
-    svgEl("rect", {
-      x: (-nailW * 0.50).toFixed(1), y: (-nailH * 0.52).toFixed(1),
-      width: (nailW * 1.00).toFixed(1), height: (nailH * 1.04).toFixed(1),
-      rx: (nailH * 0.42).toFixed(1),
-      fill: "rgba(224, 242, 254, 0.34)", stroke: "rgba(186, 230, 253, 0.80)", "stroke-width": "1.0"
-    }, ng);
-    svgEl("path", {
-      d: `M ${(-nailW * 0.44).toFixed(1)} ${(-nailH * 0.34).toFixed(1)} Q ${(-nailW * 0.02).toFixed(1)} 0 ${(-nailW * 0.44).toFixed(1)} ${(nailH * 0.34).toFixed(1)} Z`,
-      fill: "rgba(255, 255, 255, 0.38)"
-    }, ng);
-    svgEl("ellipse", {
-      cx: (nailW * 0.08).toFixed(1), cy: (-nailH * 0.18).toFixed(1),
-      rx: (nailW * 0.24).toFixed(1), ry: (nailH * 0.12).toFixed(1),
-      fill: "rgba(255, 255, 255, 0.36)"
-    }, ng);
-
-    return { pts, g };
-  }
-
-  // 4. Behind-Neck Hand Layer (2안 + 4안 Translucent Sky-Blue 3D Volumetric Sculpted Palm & Cylindrical Wrist)
-  if (behindLayer) {
-    const mixCol = (c0, c1, t) => {
-      const k = Math.max(0, Math.min(1, t));
-      return [c0[0] + (c1[0] - c0[0]) * k, c0[1] + (c1[1] - c0[1]) * k, c0[2] + (c1[2] - c0[2]) * k];
-    };
-    const rgbStr = (c) => `rgb(${Math.round(Math.max(0, Math.min(255, c[0])))}, ${Math.round(Math.max(0, Math.min(255, c[1])))}, ${Math.round(Math.max(0, Math.min(255, c[2])))})`;
-    const vNorm = (v) => { const L = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / L, v[1] / L, v[2] / L]; };
-    const vCross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-    const vDot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    const smoothstep = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
-    const smoothPath2D = (pts, closed = false) => {
-      if (!pts || pts.length < 2) return "";
-      const n = pts.length;
-      const getP = (i) => closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))];
-      let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)} `;
-      const segs = closed ? n : n - 1;
-      for (let i = 0; i < segs; i++) {
-        const p0 = getP(i - 1), p1 = getP(i), p2 = getP(i + 1), p3 = getP(i + 2);
-        const cp1x = p1.x + (p2.x - p0.x) / 6, cp1y = p1.y + (p2.y - p0.y) / 6;
-        const cp2x = p2.x - (p3.x - p1.x) / 6, cp2y = p2.y - (p3.y - p1.y) / 6;
-        d += `C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)} `;
-      }
-      return closed ? d + "Z" : d;
-    };
-
-    const wScale = 0.45 + 0.55 * rScale;
-    const evalPalmPoint = (u, theta) => {
-      const cT = Math.cos(theta), sT = Math.sin(theta);
-      const fCenter = anchorF + 1.68 - 1.20 * smoothstep(0.0, 0.54, u) + 0.84 * smoothstep(0.58, 1.0, u);
-      const spineC = fretCoord(0, fCenter);
-      const hwSpine = halfNeckAt(Math.max(0, Math.min(1, spineC.t)));
-
-      const wyKnots = [hwSpine + 178, hwSpine + 110, hwSpine + 48, 24, -hwSpine - 4];
-      const wzKnots = [-44, -25, -14, -30, -12];
-      const uScaled = u * 4;
-      const k0 = Math.min(3, Math.floor(uScaled));
-      const kf = uScaled - k0;
-      const kSmooth = kf * kf * (3 - 2 * kf);
-      const spineWy = wyKnots[k0] + (wyKnots[k0 + 1] - wyKnots[k0]) * kSmooth;
-      const spineWz = wzKnots[k0] + (wzKnots[k0 + 1] - wzKnots[k0]) * kSmooth;
-
-      const radialW = (
-        50 * (1 - 0.14 * smoothstep(0.0, 0.30, u)) +
-        42 * Math.exp(-Math.pow((u - 0.56) / 0.21, 2)) -
-        38 * smoothstep(0.74, 1.0, u)
-      ) * wScale;
-      const ulnarW = (
-        50 - 4 * Math.exp(-Math.pow((u - 0.24) / 0.14, 2)) +
-        26 * Math.exp(-Math.pow((u - 0.52) / 0.24, 2)) +
-        14 * smoothstep(0.74, 1.0, u)
-      ) * wScale;
-
-      const halfWidthX = cT < 0 ? radialW : ulnarW;
-      const baseThick = 24.0 * (1 - 0.25 * smoothstep(0.55, 0.92, u)) * (1 - 0.80 * Math.pow(smoothstep(0.88, 1.0, u), 1.4));
-
-      let dx = cT * halfWidthX;
-      let dy = sT * (baseThick * 0.40) * (1 - smoothstep(0.55, 0.95, u));
-      let dz = sT * baseThick;
-
-      const palmarMask = Math.max(0, sT);
-      const dorsalMask = Math.max(0, -sT);
-
-      // (a) 3D Thenar eminence mound
-      const thenarDome = Math.exp(-Math.pow((u - 0.61) / 0.21, 2)) * Math.exp(-Math.pow((cT + 0.66) / 0.48, 2)) * Math.pow(palmarMask, 0.56);
-      dz += 17.5 * thenarDome;
-      dy -= 20.0 * thenarDome;
-      dx -= 5.0 * thenarDome * wScale;
-
-      // (b) Central palmar hollow
-      const hollowBowl = Math.exp(-Math.pow((u - 0.56) / 0.16, 2)) * Math.exp(-Math.pow((cT - 0.12) / 0.35, 2)) * Math.pow(palmarMask, 0.80);
-      dz -= 10.0 * hollowBowl;
-
-      // (c) Hypothenar eminence cushion
-      const hypoDome = Math.exp(-Math.pow((u - 0.53) / 0.20, 2)) * Math.exp(-Math.pow((cT - 0.76) / 0.36, 2)) * Math.pow(palmarMask, 0.68);
-      dz += 11.0 * hypoDome;
-      dx += 5.0 * hypoDome * wScale;
-
-      // (d) Wrist flexor tendons
-      const wristU = Math.exp(-Math.pow((u - 0.26) / 0.14, 2));
-      dz += Math.cos(cT * Math.PI * 2.2) * 2.1 * wristU * palmarMask;
-
-      // (e) Cupped behind-neck arch
-      const cupU = smoothstep(0.38, 0.72, u);
-      dz += (Math.pow(cT, 2) * 14.0 - 5.0) * cupU * (0.45 + 0.55 * dorsalMask);
-
-      // (f) Top MCP palmar cushion peeking cleanly above 1E
-      const mcpSwell = Math.exp(-Math.pow((cT - 0.35) / 0.55, 2)) * smoothstep(0.84, 1.0, u);
-      dy -= 12.0 * mcpSwell;
-      dz += 5.0 * mcpSwell * palmarMask;
-
-      if (u > 0.96) {
-        const capK = 1 - (u - 0.96) / 0.04;
-        dy += 5.0 * (1 - capK);
-        dz *= (0.35 + 0.65 * Math.sqrt(Math.max(0, capK)));
-      }
-
-      return { wx: spineC.wx + dirSign * dx, wy: spineWy + dy, wz: spineWz + dz };
-    };
-
-    const Nu = 22, Nv = 20;
-    const grid = [], centers = [];
-    for (let i = 0; i <= Nu; i++) {
-      const u = i / Nu, ring = [];
-      let cx = 0, cy = 0;
-      for (let j = 0; j < Nv; j++) {
-        const theta = (j / Nv) * Math.PI * 2;
-        const wpt = evalPalmPoint(u, theta);
-        const pr = project3D(wpt.wx, wpt.wy, wpt.wz);
-        ring.push({ u, theta, wpt, pr });
-        cx += pr.x; cy += pr.y;
-      }
-      grid.push(ring);
-      centers.push({ x: cx / Nv, y: cy / Nv });
-    }
-
-    const leftSil = [], rightSil = [];
-    for (let i = 0; i <= Nu; i++) {
-      const prevC = centers[Math.max(0, i - 1)], nextC = centers[Math.min(Nu, i + 1)];
-      let tx = nextC.x - prevC.x, ty = nextC.y - prevC.y;
-      const tLen = Math.hypot(tx, ty) || 1;
-      tx /= tLen; ty /= tLen;
-      const nx = -ty, ny = tx;
-      let minProj = Infinity, maxProj = -Infinity, bestL = grid[i][0].pr, bestR = grid[i][0].pr;
-      for (const v of grid[i]) {
-        const proj = (v.pr.x - centers[i].x) * nx + (v.pr.y - centers[i].y) * ny;
-        if (proj < minProj) { minProj = proj; bestL = v.pr; }
-        if (proj > maxProj) { maxProj = proj; bestR = v.pr; }
-      }
-      leftSil.push(bestL);
-      rightSil.push(bestR);
-    }
-
-    const silLoop = [];
-    for (let i = 0; i <= Nu; i += 2) silLoop.push(leftSil[i]);
-    silLoop.push(centers[Nu]);
-    for (let i = Nu; i >= 0; i -= 2) silLoop.push(rightSil[i]);
-    const silD = smoothPath2D(silLoop, true);
-    const palmClipPathEl = $("palmClipPath");
-    if (palmClipPathEl) palmClipPathEl.setAttribute("d", silD);
-
-    // Sync #forearmFadeGrad linearly along projected forearm orientation
-    const fadeGrad = $("forearmFadeGrad");
-    if (fadeGrad) {
-      const wStartW = evalPalmPoint(0.26, Math.PI * 0.5);
-      const wEndW = evalPalmPoint(0.0, Math.PI * 0.5);
-      const wStart = project3D(wStartW.wx, wStartW.wy, wStartW.wz);
-      const wEnd = project3D(wEndW.wx, wEndW.wy, wEndW.wz);
-      fadeGrad.setAttribute("x1", wStart.x.toFixed(1));
-      fadeGrad.setAttribute("y1", wStart.y.toFixed(1));
-      fadeGrad.setAttribute("x2", wEnd.x.toFixed(1));
-      fadeGrad.setAttribute("y2", wEnd.y.toFixed(1));
-    }
-
-    // Translucent Sky-Blue 2안 + 4안 Blinn-Phong + Fresnel + SSS + AO Shader
-    const baseCol = [56, 152, 224];
-    const shadowCol = [16, 48, 92];
-    const highlightCol = [196, 236, 255];
-    const sssCol = [56, 189, 248];
-    const rimCol = [224, 244, 255];
-    const L1 = vNorm([dirSign > 0 ? -0.48 : 0.48, -0.58, 0.66]);
-    const L2 = vNorm([dirSign > 0 ? 0.62 : -0.62, 0.35, 0.69]);
-    const H1 = vNorm([L1[0], L1[1], L1[2] + 1]);
-
-    const frontQuads = [], backQuads = [];
-    for (let i = 0; i < Nu; i++) {
-      for (let j = 0; j < Nv; j++) {
-        const jNext = (j + 1) % Nv;
-        const a = grid[i][j], b = grid[i + 1][j], c = grid[i + 1][jNext], d = grid[i][jNext];
-        const e1 = [c.pr.p3[0] - a.pr.p3[0], c.pr.p3[1] - a.pr.p3[1], c.pr.p3[2] - a.pr.p3[2]];
-        const e2 = [b.pr.p3[0] - d.pr.p3[0], b.pr.p3[1] - d.pr.p3[1], b.pr.p3[2] - d.pr.p3[2]];
-        const rawN = vCross(e1, e2);
-        const orientedN = dirSign < 0 ? [-rawN[0], -rawN[1], -rawN[2]] : rawN;
-        let n = vNorm(orientedN);
-        const isFront = n[2] >= 0;
-        if (n[2] < 0) n = [-n[0], -n[1], -n[2]];
-
-        const zAvg = (a.pr.zDepth + b.pr.zDepth + c.pr.zDepth + d.pr.zDepth) * 0.25;
-        const wyAvg = (a.wpt.wy + b.wpt.wy + c.wpt.wy + d.wpt.wy) * 0.25;
-        const wzAvg = (a.wpt.wz + b.wpt.wz + c.wpt.wz + d.wpt.wz) * 0.25;
-        const uAvg = (a.u + b.u) * 0.5;
-        const thAvg = a.theta;
-
-        const ndl1 = Math.max(0, vDot(n, L1));
-        const wrap1 = Math.max(0, (vDot(n, L1) + 0.45) / 1.45);
-        const ndl2 = Math.max(0, vDot(n, L2));
-        const spec = Math.pow(Math.max(0, vDot(n, H1)), 20);
-        const ndv = Math.max(0, Math.min(1, n[2]));
-        const fresnel = Math.pow(1 - ndv, 2.1);
-
-        const neckBandY = Math.exp(-Math.pow((wyAvg - 52) / 28, 2)) + Math.exp(-Math.pow((wyAvg + 54) / 22, 2)) * 0.8;
-        const neckBandZ = smoothstep(-36, -6, wzAvg) * (1 - smoothstep(4, 16, wzAvg));
-        const aoFactor = Math.max(0.48, 1.0 - 0.34 * Math.min(1, neckBandY) * neckBandZ);
-        const hollowShade = 0.24 * Math.exp(-Math.pow((uAvg - 0.56) / 0.16, 2)) * Math.exp(-Math.pow((Math.cos(thAvg) - 0.12) / 0.34, 2)) * Math.max(0, Math.sin(thAvg));
-
-        let col = mixCol(shadowCol, baseCol, 0.28 + 0.72 * wrap1);
-        col = mixCol(col, sssCol, 0.28 * Math.pow(wrap1, 1.4) * (1 - ndl1 * 0.35));
-        col = mixCol(col, highlightCol, Math.min(0.68, 0.36 * Math.pow(ndl1, 1.8) + 0.32 * spec));
-        col = mixCol(col, rimCol, fresnel * 0.48 + 0.14 * ndl2);
-        const mul = aoFactor * (1 - hollowShade);
-        col = [col[0] * mul, col[1] * mul, col[2] * mul];
-
-        const ptsAttr = `${a.pr.x.toFixed(1)},${a.pr.y.toFixed(1)} ${b.pr.x.toFixed(1)},${b.pr.y.toFixed(1)} ${c.pr.x.toFixed(1)},${c.pr.y.toFixed(1)} ${d.pr.x.toFixed(1)},${d.pr.y.toFixed(1)}`;
-        const item = { zAvg, ptsAttr, fillHex: rgbStr(col) };
-        if (isFront) frontQuads.push(item);
-        else backQuads.push(item);
-      }
-    }
-
-    const gPalmMasked = svgEl("g", { mask: "url(#forearmFadeMask)" }, behindLayer);
-    const gClipped = svgEl("g", { "clip-path": "url(#palmClip)", opacity: "0.78" }, gPalmMasked);
-    svgEl("path", { d: silD, fill: rgbStr(baseCol) }, gClipped);
-
-    const gSmoothedQuads = svgEl("g", { filter: "url(#palmSmoothFilter)" }, gClipped);
-    backQuads.sort((p, q) => p.zAvg - q.zAvg);
-    const gBack = svgEl("g", { opacity: "0.20" }, gSmoothedQuads);
-    for (const q of backQuads) {
-      svgEl("polygon", { points: q.ptsAttr, fill: q.fillHex, stroke: q.fillHex, "stroke-width": "1.2" }, gBack);
-    }
-    frontQuads.sort((p, q) => p.zAvg - q.zAvg);
-    for (const q of frontQuads) {
-      svgEl("polygon", { points: q.ptsAttr, fill: q.fillHex, stroke: q.fillHex, "stroke-width": "1.2", "stroke-linejoin": "round" }, gSmoothedQuads);
-    }
-
-    const drawSurfaceCurve = (uvSamples, strokeCol, sw, op) => {
-      const sPts = uvSamples.map(([u, th]) => {
-        const wpt = evalPalmPoint(u, th);
-        return project3D(wpt.wx, wpt.wy, wpt.wz + 0.8);
-      });
-      svgEl("path", { d: smoothPath2D(sPts, false), fill: "none", stroke: strokeCol, "stroke-width": sw, "stroke-linecap": "round", opacity: op }, gPalmMasked);
-    };
-
-    // 2안 Subtle U/V Sky-Cyan 3D Topology Contours
-    for (let u = 0.16; u <= 0.88; u += 0.14) {
-      const ringPts = [];
-      for (let k = 0; k <= 14; k++) ringPts.push([u, (k / 14) * Math.PI]);
-      drawSurfaceCurve(ringPts, "rgba(125, 211, 252, 0.34)", "0.85", "0.52");
-    }
-    [0.18, 0.36, 0.56, 0.76].forEach(thFrac => {
-      const longPts = [];
-      for (let k = 0; k <= 12; k++) longPts.push([0.10 + (k / 12) * 0.80, thFrac * Math.PI]);
-      drawSurfaceCurve(longPts, "rgba(125, 211, 252, 0.28)", "0.80", "0.42");
-    });
-
-    // 4안 Anatomical Palmar & Wrist Creases + Soft Thenar Specular Glow
-    const thenarCreasePts = [];
-    for (let k = 0; k <= 10; k++) {
-      const s = k / 10;
-      thenarCreasePts.push([0.68 - s * 0.28, (Math.PI * 0.66) - Math.sin(s * Math.PI * 0.75) * 0.40]);
-    }
-    drawSurfaceCurve(thenarCreasePts, "rgba(224, 242, 254, 0.40)", "1.6", "0.72");
-
-    const headCreasePts = [];
-    for (let k = 0; k <= 8; k++) {
-      const s = k / 8;
-      headCreasePts.push([0.62 - s * 0.08, (Math.PI * 0.22) + s * 0.88]);
-    }
-    drawSurfaceCurve(headCreasePts, "rgba(224, 242, 254, 0.34)", "1.2", "0.48");
-
-    [0.25, 0.29].forEach((uW, wi) => {
-      const wCrease = [];
-      for (let k = 0; k <= 10; k++) wCrease.push([uW, 0.24 * Math.PI + (k / 10) * (0.52 * Math.PI)]);
-      drawSurfaceCurve(wCrease, "rgba(224, 242, 254, 0.36)", wi === 0 ? "1.35" : "1.0", wi === 0 ? "0.52" : "0.34");
-    });
-
-    // Sky-Blue Fresnel Outer Rim
-    svgEl("path", { d: smoothPath2D(leftSil, false), fill: "none", stroke: "rgba(125, 211, 252, 0.78)", "stroke-width": "1.25", "stroke-linecap": "round" }, gPalmMasked);
-    svgEl("path", { d: smoothPath2D(rightSil, false), fill: "none", stroke: "rgba(125, 211, 252, 0.78)", "stroke-width": "1.25", "stroke-linecap": "round" }, gPalmMasked);
-  }
-
-  // 5. Build Finger & Thumb 3D Control Nodes (Top 4 fingers ①..④ curl DOWN from 1E; Bottom Thumb curls UP over 6E)
-  const baseRadii = [0, 19.2, 19.6, 18.8, 15.8];
+  // 4. Plan Finger Targets & Anatomical MCP Knuckle Bridge BEFORE drawing dorsal bridge
   const fingerPlans = {};
   const sameFretGroups = {};
 
-  // Pass 1: Resolve active fingers & subtly fan same-fret chord clusters (e.g. Open A Major 2F ①②③)
   for (let fIdx = 1; fIdx <= 4; fIdx++) {
     const activeTarget = activeByFinger[fIdx];
     const isBarreF1 = (fIdx === 1 && !!barreInfo);
@@ -2776,8 +3448,7 @@ function renderFretboardHandOverlay(nowRel = 0) {
           isActive: true,
           isBarreF1: true,
           tipF: barreInfo.fret,
-          tipS: barreInfo.maxS,
-          knuckleF: barreInfo.fret + 0.10
+          tipS: barreInfo.maxS
         };
       } else {
         const fKey = activeTarget.fret;
@@ -2795,14 +3466,13 @@ function renderFretboardHandOverlay(nowRel = 0) {
     if (grp.length >= 2) {
       grp.forEach((item, idxInGrp) => {
         const pos = idxInGrp - (grp.length - 1) * 0.5;
-        const spread = grp.length >= 3 ? 0.17 : 0.13;
+        const spread = grp.length >= 3 ? 0.16 : 0.12;
         fingerPlans[item.id] = {
           id: item.id,
           isActive: true,
           isBarreF1: false,
           tipF: Math.max(0.55, Math.min(frets, fretVal + pos * spread)),
-          tipS: item.target.s,
-          knuckleF: Math.max(0.50, Math.min(frets, fretVal + 0.14 + pos * 0.46))
+          tipS: item.target.s
         };
       });
     } else {
@@ -2812,14 +3482,18 @@ function renderFretboardHandOverlay(nowRel = 0) {
         isActive: true,
         isBarreF1: false,
         tipF: item.target.fret,
-        tipS: item.target.s,
-        knuckleF: Math.max(0.5, item.target.fret + 0.14)
+        tipS: item.target.s
       };
     }
   });
 
-  // Pass 2: Position unused (!isActive) fingers naturally beside active neighbors, hovering lifted above the fretboard
+  // Pass 2: Unused (!isActive) fingers hover naturally at normal length over middle strings
   const activeList = [1, 2, 3, 4].filter(id => fingerPlans[id].isActive).map(id => fingerPlans[id]);
+  const meanActiveS = activeList.length > 0
+    ? activeList.reduce((acc, p) => acc + p.tipS, 0) / activeList.length
+    : 2.2;
+  const hoverS = Math.max(1.8, Math.min(numStrings - 1.7, meanActiveS * 0.62 + 0.85));
+
   for (let fIdx = 1; fIdx <= 4; fIdx++) {
     const plan = fingerPlans[fIdx];
     if (plan.isActive) continue;
@@ -2828,161 +3502,338 @@ function renderFretboardHandOverlay(nowRel = 0) {
     if (lo && hi) {
       const frac = (fIdx - lo.id) / (hi.id - lo.id);
       plan.tipF = lo.tipF + (hi.tipF - lo.tipF) * frac;
-      plan.knuckleF = lo.knuckleF + (hi.knuckleF - lo.knuckleF) * frac;
     } else if (lo) {
-      plan.tipF = Math.min(frets, lo.tipF + (fIdx - lo.id) * 0.84);
-      plan.knuckleF = Math.min(frets, Math.max(plan.tipF + 0.16, lo.knuckleF + (fIdx - lo.id) * 0.60));
+      plan.tipF = Math.min(frets, lo.tipF + (fIdx - lo.id) * 0.82);
     } else if (hi) {
-      plan.tipF = Math.max(0.65, hi.tipF - (hi.id - fIdx) * 0.84);
-      plan.knuckleF = Math.max(0.55, Math.min(plan.tipF + 0.16, hi.knuckleF - (hi.id - fIdx) * 0.60));
+      plan.tipF = Math.max(0.65, hi.tipF - (hi.id - fIdx) * 0.82);
     } else {
-      plan.tipF = Math.min(frets, anchorF + (fIdx - 1) * 0.84);
-      plan.knuckleF = Math.min(frets, plan.tipF + 0.16);
+      plan.tipF = Math.min(frets, anchorF + (fIdx - 1) * 0.82);
     }
-    plan.tipS = Math.min(numStrings - 1, 1.45);
+    plan.tipS = hoverS;
   }
 
+  // Compute 21-Joint Anthropometric Skeleton, GuiFiR Posture Prior & Tendon-Coupled 3-Bone IK
+  const tipMinF = Math.min(fingerPlans[1].tipF, fingerPlans[2].tipF, fingerPlans[3].tipF, fingerPlans[4].tipF);
+  const tipMaxF = Math.max(fingerPlans[1].tipF, fingerPlans[2].tipF, fingerPlans[3].tipF, fingerPlans[4].tipF);
+  const mcpCenterF = Math.max(0.55, Math.min(frets - 0.5, (tipMinF + tipMaxF) * 0.5 + 0.08));
+  const fcCenter = fretCoord(0, mcpCenterF);
+  const reachRatio = barreInfo
+    ? 0.48
+    : Math.max(0, Math.min(1, meanActiveS / Math.max(1, numStrings - 1)));
+  const reachShiftWy = (-4.5 + 16.0 * reachRatio) * rScale;
+
+  const fcSpan1 = fretCoord(0, fingerPlans[1].tipF);
+  const fcSpan4 = fretCoord(0, fingerPlans[4].tipF);
+  const spanWx = Math.abs(fcSpan4.wx - fcSpan1.wx);
+  const mcpStepWx = Math.max(25.0 * rScale, Math.min(30.0 * rScale, spanWx / 2.85));
+
+  const mcpIndexOffset = [0, -1.46, -0.48, 0.48, 1.44];
+  const mcpWyArch = [0, -7.5, -10.0, -7.0, -3.5];
+  const mcpNodes = {};
+
+  for (let fIdx = 1; fIdx <= 4; fIdx++) {
+    const plan = fingerPlans[fIdx];
+    const fcTip = fretCoord(plan.tipS, plan.tipF);
+    const nomWx = fcCenter.wx + dirSign * mcpIndexOffset[fIdx] * mcpStepWx;
+    const mcpWx = plan.isBarreF1
+      ? fretCoord(0, barreInfo.fret - 0.06).wx
+      : (nomWx + 0.16 * (fcTip.wx - nomWx));
+    const tApprox = Math.max(0, Math.min(1, (mcpWx / dirSign + neckHalfLen) / (neckHalfLen * 2)));
+    const hwHere = halfNeckAt(tApprox);
+    const mcpWy = -hwHere + mcpWyArch[fIdx] * rScale + reachShiftWy;
+    const mcpWz = (plan.isBarreF1 ? 2.5 : 0.8) + (-1.0 + 3.0 * reachRatio);
+    mcpNodes[fIdx] = { wx: mcpWx, wy: mcpWy, wz: mcpWz, hw: hwHere };
+
+    plan.knuckleWx = mcpWx;
+    plan.knuckleF = Math.max(0.25, Math.min(frets, tipMinF + (fIdx - 1) * ((tipMaxF - tipMinF) / 3) + 0.06));
+  }
+
+  // MediaPipe 21-Landmark Osteology Proportions + Fuller Fleshy Finger Proportions
+  const L_midRef = 114 * rScale;
+  const digitLenScale = [0, 0.92, 1.00, 0.95, 0.81];
+  const mcpRadii = [0, 13.2, 14.0, 13.0, 11.2];
+
+  // Biomechanical 3-Bone Tendon-Coupled IK Solver (DIP flexion = 0.68 * PIP flexion)
+  const solveFinger3BoneIK = (mcp, tip, L1, L2, L3, isBarreFlat = false) => {
+    const vx = tip.wx - mcp.wx;
+    const vy = tip.wy - mcp.wy;
+    const vz = tip.wz - mcp.wz;
+    const dRaw = Math.hypot(vx, vy, vz) || 1;
+    const d = Math.max(8, dRaw);
+    const Lsum = L1 + L2 + L3;
+    const lenScale = d > Lsum * 0.99 ? (d / (Lsum * 0.99)) : 1.0;
+    const l1 = L1 * lenScale, l2 = L2 * lenScale, l3 = L3 * lenScale;
+
+    const ex = vx / dRaw, ey = vy / dRaw, ez = vz / dRaw;
+    const ux0 = isBarreFlat ? 0 : (dirSign * -0.04), uy0 = -0.15, uz0 = 1.0;
+    const uDot = ux0 * ex + uy0 * ey + uz0 * ez;
+    let ux = ux0 - uDot * ex, uy = uy0 - uDot * ey, uz = uz0 - uDot * ez;
+    let uLen = Math.hypot(ux, uy, uz);
+    if (uLen < 1e-4) {
+      ux = 0; uy = 0; uz = 1;
+      uLen = 1;
+    }
+    ux /= uLen; uy /= uLen; uz /= uLen;
+
+    const dipRatioBase = isBarreFlat ? 0.30 : 0.68;
+    const evalChain = (pipRad, dipRatio) => {
+      const phi = dipRatio * pipRad;
+      const rx = l1 + l2 * Math.cos(pipRad) + l3 * Math.cos(pipRad + phi);
+      const ry = -(l2 * Math.sin(pipRad) + l3 * Math.sin(pipRad + phi));
+      return { rx, ry, dist: Math.hypot(rx, ry), phi };
+    };
+
+    let lo = 0.05, hi = 1.90;
+    const minTest = evalChain(hi, dipRatioBase);
+    let dipRatio = dipRatioBase;
+    if (!isBarreFlat && d < minTest.dist) {
+      const clawK = Math.max(0, Math.min(1, (minTest.dist - d) / Math.max(6, minTest.dist * 0.45)));
+      dipRatio = dipRatioBase + clawK * 0.22;
+    }
+
+    for (let it = 0; it < 12; it++) {
+      const mid = (lo + hi) * 0.5;
+      const res = evalChain(mid, dipRatio);
+      if (res.dist > d) lo = mid;
+      else hi = mid;
+    }
+    const pipRad = (lo + hi) * 0.5;
+    const solved = evalChain(pipRad, dipRatio);
+    const alpha = -Math.atan2(solved.ry, solved.rx);
+
+    const p1x = l1 * Math.cos(alpha), p1y = l1 * Math.sin(alpha);
+    const p2x = p1x + l2 * Math.cos(alpha - pipRad), p2y = p1y + l2 * Math.sin(alpha - pipRad);
+
+    const pip = {
+      wx: mcp.wx + p1x * ex + p1y * ux,
+      wy: mcp.wy + p1x * ey + p1y * uy,
+      wz: mcp.wz + p1x * ez + p1y * uz
+    };
+    const dip = {
+      wx: mcp.wx + p2x * ex + p2y * ux,
+      wy: mcp.wy + p2x * ey + p2y * uy,
+      wz: mcp.wz + p2x * ez + p2y * uz
+    };
+    return { pip, dip, pipRad, phiRad: solved.phi, alpha, boneLenSum: l1 + l2 + l3 };
+  };
+
+  // Solve All 4 Fingers (Active Fret Press + Natural-Length Middle-String Standby Hover)
+  const fingerBones = {};
+  const hoverLengthOffset = [0, -3.0, 4.0, 0.5, -8.0];
+  for (let fIdx = 1; fIdx <= 4; fIdx++) {
+    const plan = fingerPlans[fIdx];
+    const totalL = L_midRef * digitLenScale[fIdx];
+    const L1 = totalL * 0.48, L2 = totalL * 0.31, L3 = totalL * 0.21;
+    const fcTip = fretCoord(plan.tipS, plan.tipF);
+    let tipPt;
+    if (plan.isActive) {
+      const targetWx = plan.isBarreF1 ? fretCoord(plan.tipS, barreInfo.fret - 0.06).wx : fcTip.wx;
+      tipPt = { wx: targetWx, wy: fcTip.wy - (plan.isBarreF1 ? 1.5 : 2.5), wz: plan.isBarreF1 ? 6.8 : 5.2 };
+    } else {
+      const wyRef = strYWorld(Math.min(numStrings - 1, Math.round(hoverS)), Math.max(0, Math.min(1, fcTip.t)));
+      tipPt = {
+        wx: fcTip.wx,
+        wy: wyRef + hoverLengthOffset[fIdx] * rScale,
+        wz: 19.5 + (fIdx === 1 ? -1.5 : (fIdx - 2) * 1.0)
+      };
+    }
+    const ik = solveFinger3BoneIK(mcpNodes[fIdx], tipPt, L1, L2, L3, plan.isBarreF1);
+    fingerBones[fIdx] = { mcp: mcpNodes[fIdx], tip: tipPt, tipWyVal: tipPt.wy, fcTip, ...ik };
+  }
+
+  // Live Coaching Arch Angle derived from solved active IK flexion
+  const solvedActive = [1, 2, 3, 4].filter(id => fingerPlans[id].isActive && !fingerPlans[id].isBarreF1).map(id => fingerBones[id]);
+  const avgPipDeg = solvedActive.length > 0
+    ? (solvedActive.reduce((acc, b) => acc + b.pipRad + b.phiRad, 0) / solvedActive.length) * (180 / Math.PI)
+    : 120;
+  const archDisplayDeg = barreInfo ? 72 : Math.round(Math.max(62, Math.min(84, 46 + avgPipDeg * 0.24)));
+
+  // 5. No-Wrist Compact Dorsal Knuckle Bridge (behindLayer) + Snug 6E-Hugging Thumb Side-Pad
+  const m1 = mcpNodes[1], m2 = mcpNodes[2], m3 = mcpNodes[3], m4 = mcpNodes[4];
+  const m1t = Math.max(0, Math.min(1, (m1.wx / dirSign + neckHalfLen) / (neckHalfLen * 2)));
+  const hwM1 = halfNeckAt(m1t);
+
+  if (behindLayer) {
+    const pTopP = project3D(m2.wx, m2.wy, 2);
+    const pBotP = project3D(m2.wx, hwM1 + 12, -14);
+    const pGrad = $("palmDorsalGrad");
+    if (pGrad) {
+      pGrad.setAttribute("x1", pTopP.x.toFixed(1));
+      pGrad.setAttribute("y1", pTopP.y.toFixed(1));
+      pGrad.setAttribute("x2", pBotP.x.toFixed(1));
+      pGrad.setAttribute("y2", pBotP.y.toFixed(1));
+    }
+
+    const dorsalPts = [
+      { wx: m4.wx + dirSign * (11.8 * rScale), wy: hwM1 + 4 * wScale, wz: -14 },
+      { wx: m4.wx + dirSign * (11.5 * rScale), wy: m4.wy + 10, wz: m4.wz - 3 },
+      { wx: m4.wx + dirSign * (5.2 * rScale), wy: m4.wy + 2.5, wz: m4.wz - 0.5 },
+      { wx: (m4.wx + m3.wx) * 0.5, wy: (m4.wy + m3.wy) * 0.5 + 3.5 * rScale, wz: -1.5 },
+      { wx: m3.wx, wy: m3.wy + 2.0, wz: m3.wz },
+      { wx: (m3.wx + m2.wx) * 0.5, wy: (m3.wy + m2.wy) * 0.5 + 3.5 * rScale, wz: -1.2 },
+      { wx: m2.wx, wy: m2.wy + 2.0, wz: m2.wz },
+      { wx: (m2.wx + m1.wx) * 0.5, wy: (m2.wy + m1.wy) * 0.5 + 4.0 * rScale, wz: -1.5 },
+      { wx: m1.wx, wy: m1.wy + 2.5, wz: m1.wz - 0.5 },
+      { wx: m1.wx - dirSign * (11.5 * rScale), wy: m1.wy + 11, wz: -4 },
+      { wx: m1.wx - dirSign * (13.2 * rScale), wy: hwM1 * 0.15, wz: -10 },
+      { wx: m1.wx - dirSign * (11.0 * rScale), wy: hwM1 + 11 * wScale, wz: -8 }
+    ];
+    const gBehind = svgEl("g", { opacity: "0.78" }, behindLayer);
+    svgEl("path", {
+      d: smoothPath2D(dorsalPts.map(p => project3D(p.wx, p.wy, p.wz)), true),
+      fill: "url(#palmDorsalGrad)", stroke: "rgba(186, 230, 253, 0.28)", "stroke-width": "0.6"
+    }, gBehind);
+  }
+
+  const thBaseF = Math.max(0.4, mcpCenterF - 0.75);
+  const fcTh = fretCoord(numStrings - 1, thBaseF);
+  const tTh = Math.max(0, Math.min(1, fcTh.t));
+  const hwTh = halfNeckAt(tTh);
+  const thSegs = barreInfo
+    ? [
+        { wx: m1.wx - dirSign * (14 * rScale), wy: hwTh + 12.0 * wScale, wz: -7, r: 12.2 * rScale },
+        { wx: m1.wx - dirSign * (3 * rScale), wy: hwTh + 9.5 * wScale, wz: -2, r: 11.2 * rScale },
+        { wx: m1.wx + dirSign * (9 * rScale), wy: hwTh + 7.2 * wScale, wz: 1.5, r: 9.6 * rScale }
+      ]
+    : [
+        { wx: m1.wx - dirSign * (16 * rScale), wy: hwTh + 11.5 * wScale, wz: -6, r: 13.4 * rScale },
+        { wx: m1.wx - dirSign * (4 * rScale), wy: hwTh + 5.5 * wScale, wz: 4.5, r: 12.2 * rScale },
+        { wx: m1.wx + dirSign * (10 * rScale), wy: hwTh + 1.2 * wScale, wz: 8.5, r: 10.4 * rScale }
+      ];
+  const thProj = thSegs.map(pt => {
+    const pr = project3D(pt.wx, pt.wy, pt.wz);
+    return { ...pr, pr: pt.r * pr.scale };
+  });
+  const thGrad = $("thumbSideGrad");
+  if (thGrad) {
+    thGrad.setAttribute("x1", thProj[2].x.toFixed(1));
+    thGrad.setAttribute("y1", (thProj[2].y - 16).toFixed(1));
+    thGrad.setAttribute("x2", thProj[0].x.toFixed(1));
+    thGrad.setAttribute("y2", (thProj[0].y + 20).toFixed(1));
+  }
+  const thParent = barreInfo && behindLayer ? behindLayer : tipLayer;
+  const thGroup = svgEl("g", { opacity: barreInfo ? "0.84" : "0.86" }, thParent);
+  drawUnifiedChain(thGroup, thProj, "url(#thumbSideGrad)", "rgba(186, 230, 253, 0.30)", 0.65);
+
+  // 6. Pack Solved Skeleton Definitions
   const fingerDefs = [];
   for (let fIdx = 4; fIdx >= 1; fIdx--) {
     const fColor = FINGER_COLORS[fIdx] || "#38bdf8";
     const plan = fingerPlans[fIdx];
-    const isActive = plan.isActive;
+    const b = fingerBones[fIdx];
+    const rM = mcpRadii[fIdx] * rScale;
     const isBarreF1 = plan.isBarreF1;
-    const tipF = plan.tipF;
-    const tipS = plan.tipS;
-    const knuckleF = plan.knuckleF;
-    const rF = baseRadii[fIdx] * rScale;
-
-    const fcK = fretCoord(0, knuckleF);
-    const fcMid1 = fretCoord(0, knuckleF - 0.05);
-    const fcMid2 = fretCoord(Math.max(0, Math.min(numStrings - 1, tipS)), (knuckleF + tipF) * 0.5);
-    const fcTip = fretCoord(tipS, tipF);
-    const tK = Math.max(0, Math.min(1, fcK.t));
-    const tM1 = Math.max(0, Math.min(1, fcMid1.t));
-    const tM2 = Math.max(0, Math.min(1, fcMid2.t));
-    const tTip = Math.max(0, Math.min(1, fcTip.t));
-    const hwK = halfNeckAt(tK);
-    const hwM1 = halfNeckAt(tM1);
-
-    let wy1, wy2, wy3, wz0, wz1, wz2, wz3, radArr;
-    if (isBarreF1) {
-      const midS = (barreInfo.minS + barreInfo.maxS) * 0.5;
-      wy1 = -hwM1 * 0.65;
-      wy2 = strYWorld(midS, tM2);
-      wy3 = fcTip.wy - 4;
-      wz0 = 2; wz1 = 15; wz2 = 12; wz3 = 7.5;
-      radArr = [rF * 0.99, rF, rF * 0.92, rF * 0.85];
-    } else if (!isActive) {
-      // Lifted standby finger: hover noticeably above upper fretboard over 1E..2B without blocking lower strings
-      const s1 = Math.min(1, numStrings - 1);
-      const s2 = Math.min(2, numStrings - 1);
-      wy1 = -hwM1 - 9;
-      wy2 = strYWorld(0, tM2) + (strYWorld(s1, tM2) - strYWorld(0, tM2)) * 0.40;
-      wy3 = strYWorld(s1, tTip) + (strYWorld(s2, tTip) - strYWorld(s1, tTip)) * 0.45 - 6;
-      wz0 = 5.0; wz1 = 26.5; wz2 = 27.5; wz3 = 21.0;
-      radArr = [rF * 0.96, rF * 0.97, rF * 0.89, rF * 0.82];
-    } else if (tipS === 0) {
-      wy1 = -hwM1 - 6;
-      wy2 = fcMid2.wy - 8;
-      wy3 = fcTip.wy - 8;
-      wz0 = 2; wz1 = 19.5; wz2 = 16.5; wz3 = 5.4;
-      radArr = [rF * 0.99, rF, rF * 0.92, rF * 0.85];
-    } else {
-      wy1 = tipS >= numStrings - 2 ? -hwM1 * 0.52 : -hwM1 - 4;
-      wy2 = strYWorld(Math.max(1, tipS - 1), tM2);
-      wy3 = fcTip.wy - 9;
-      wz0 = 2; wz1 = 19.5; wz2 = 16.0; wz3 = 5.2;
-      radArr = [rF * 0.99, rF, rF * 0.92, rF * 0.85];
-    }
+    const isActive = plan.isActive;
+    const nodes = [
+      { wx: b.mcp.wx, wy: b.mcp.wy + 2.5 * rScale, wz: b.mcp.wz, r: rM * 0.97 },
+      { wx: b.pip.wx, wy: b.pip.wy, wz: b.pip.wz, r: rM * 0.90 },
+      { wx: b.dip.wx, wy: b.dip.wy, wz: b.dip.wz, r: rM * 0.83 },
+      { wx: b.tip.wx, wy: b.tip.wy, wz: b.tip.wz, r: rM * (isBarreF1 ? 0.80 : 0.76) }
+    ];
 
     fingerDefs.push({
       id: fIdx,
       color: fColor,
       isActive,
       isBarreF1,
-      tipF,
-      knuckleF,
-      tipWx: fcTip.wx,
-      tipWy: wy3,
-      knuckleWx: fcK.wx,
-      nodes: [
-        { wx: fcK.wx, wy: -hwK - 16, wz: wz0, r: radArr[0] },
-        { wx: fcMid1.wx, wy: wy1, wz: wz1, r: radArr[1] },
-        { wx: fcMid2.wx, wy: wy2, wz: wz2, r: radArr[2] },
-        { wx: fcTip.wx, wy: wy3, wz: wz3, r: radArr[3] }
-      ]
+      tipF: plan.tipF,
+      knuckleF: plan.knuckleF,
+      tipWx: b.fcTip.wx,
+      tipWy: b.tipWyVal,
+      knuckleWx: plan.knuckleWx,
+      pipFlex: b.pipRad,
+      boneLenSum: b.boneLenSum,
+      nodes
     });
   }
 
-  // Bottom Left Thumb rooted inside 3D Thenar dome curling UP & RIGHT over bottom 6E binding toward ① 검지
-  const tBaseF = anchorF - 0.85;
-  const thC0 = fretCoord(numStrings - 1, anchorF - 0.64);
-  const thC1 = fretCoord(numStrings - 1, anchorF - 0.82);
-  const thC2 = fretCoord(numStrings - 1, anchorF - 0.76);
-  const thC3 = fretCoord(numStrings - 1, anchorF - 0.62);
-  const thC4 = fretCoord(Math.max(1, numStrings - 3), anchorF - 0.48);
-  const thGrad = $("thumbBlendGrad");
-  if (thGrad) {
-    const thRootC = fretCoord(numStrings - 1, anchorF - 0.68);
-    const thNeckC = fretCoord(numStrings - 1, anchorF - 0.80);
-    const thRootP = project3D(thRootC.wx, halfNeckAt(Math.max(0, Math.min(1, thRootC.t))) + 36, 2);
-    const thNeckP = project3D(thNeckC.wx, halfNeckAt(Math.max(0, Math.min(1, thNeckC.t))) + 10, 14);
-    thGrad.setAttribute("x1", thRootP.x.toFixed(1));
-    thGrad.setAttribute("y1", thRootP.y.toFixed(1));
-    thGrad.setAttribute("x2", thNeckP.x.toFixed(1));
-    thGrad.setAttribute("y2", thNeckP.y.toFixed(1));
-  }
-  const thumbNodes = [
-    { wx: thC0.wx, wy: halfNeckAt(Math.max(0, Math.min(1, thC0.t))) + 38, wz: 2, r: 22.5 * rScale },
-    { wx: thC1.wx, wy: halfNeckAt(Math.max(0, Math.min(1, thC1.t))) + 14, wz: 12.5, r: 21.8 * rScale },
-    { wx: thC2.wx, wy: halfNeckAt(Math.max(0, Math.min(1, thC2.t))) - 3, wz: 16.5, r: 21.4 * rScale },
-    { wx: thC3.wx, wy: thC3.wy - 10, wz: 15.2, r: 20.0 * rScale },
-    { wx: thC4.wx, wy: thC4.wy + 10, wz: 10.5, r: 18.4 * rScale }
-  ];
-
-  // 6. Cast Shadows on Fretboard (backLayer under note pucks)
+  // 7. Cast Shadows on Fretboard (backLayer under note pucks)
   const drawCastShadow = (wx, wy, rx, ry, rotDeg, isLifted = false) => {
-    const dx = isLifted ? dirSign * 5 : dirSign * 2;
-    const dy = isLifted ? 11 : 4;
-    const scaleMul = isLifted ? 1.24 : 1.0;
+    const dx = isLifted ? dirSign * 4 : dirSign * 1.5;
+    const dy = isLifted ? 12.5 : 3.5;
+    const scaleMul = isLifted ? 1.15 : 1.0;
     const p = project3D(wx + dx, wy + dy, 2.1);
     svgEl("ellipse", {
       cx: p.x.toFixed(1), cy: p.y.toFixed(1),
       rx: (rx * scaleMul * p.scale).toFixed(1), ry: (ry * scaleMul * p.scale).toFixed(1),
       transform: `rotate(${rotDeg} ${p.x.toFixed(1)} ${p.y.toFixed(1)})`,
-      fill: isLifted ? "rgba(0, 0, 0, 0.20)" : "rgba(0, 0, 0, 0.42)",
+      fill: isLifted ? "rgba(0, 0, 0, 0.16)" : "rgba(0, 0, 0, 0.36)",
       filter: "url(#glow3dSoft)"
     }, backLayer);
   };
-  drawCastShadow(thC3.wx, thC3.wy - 8, 26 * rScale, 13 * rScale, dirSign * -18, false);
+  if (!barreInfo) {
+    drawCastShadow(thSegs[2].wx, thSegs[2].wy - 1, 14 * rScale, 7.5 * rScale, dirSign * -12, false);
+  }
   fingerDefs.forEach(fg => {
     const tip = fg.nodes[fg.nodes.length - 1];
-    drawCastShadow(tip.wx, tip.wy, tip.r * 1.12, tip.r * 0.70, dirSign * -10, !fg.isActive);
+    drawCastShadow(tip.wx, tip.wy, (fg.isActive ? 11.2 : 12.8) * rScale, (fg.isActive ? 6.8 : 7.8) * rScale, dirSign * -10, !fg.isActive);
   });
 
-  // 7. Render 4 Fingers (painter order ④ -> ①), Barre Capsule (if active), and Bottom Thumb (tipLayer)
+  // 8. Render 4 Thicker Matte Articulated Fingers (painter order ④ -> ①) + Straight Barre Indicator
   const fingerRenderInfo = [];
   fingerDefs.forEach(fg => {
     if (fg.isBarreF1) {
       const pBTop = projectNote(barreInfo.minS, barreInfo.fret, zNoteTop);
       const pBBot = projectNote(barreInfo.maxS, barreInfo.fret, zNoteTop);
-      const bw = 20 * ((pBTop.scale + pBBot.scale) * 0.5);
+      const bw = 14 * ((pBTop.scale + pBBot.scale) * 0.5);
       svgEl("line", {
         x1: pBTop.cx.toFixed(1), y1: pBTop.cy.toFixed(1), x2: pBBot.cx.toFixed(1), y2: pBBot.cy.toFixed(1),
-        stroke: "#38bdf8", "stroke-width": bw.toFixed(1), "stroke-linecap": "round", opacity: "0.28"
+        stroke: "#38bdf8", "stroke-width": bw.toFixed(1), "stroke-linecap": "round", opacity: "0.26"
       }, tipLayer);
       svgEl("line", {
         x1: pBTop.cx.toFixed(1), y1: pBTop.cy.toFixed(1), x2: pBBot.cx.toFixed(1), y2: pBBot.cy.toFixed(1),
-        stroke: "#38bdf8", "stroke-width": "2.6", "stroke-linecap": "round"
+        stroke: "#38bdf8", "stroke-width": "2.4", "stroke-linecap": "round"
       }, tipLayer);
     }
-    const dense = buildTubePoints(fg.nodes, 8);
-    const res = renderDigit3D(dense, { color: fg.color, isThumb: false, isActive: fg.isActive });
-    fingerRenderInfo.push({ fg, pts: res.pts });
-  });
 
-  const thumbDense = buildTubePoints(thumbNodes, 8);
-  renderDigit3D(thumbDense, { color: "#fb923c", isThumb: true, isActive: true });
+    const proj = fg.nodes.map(pt => {
+      const pr = project3D(pt.wx, pt.wy, pt.wz);
+      return { ...pr, pr: pt.r * pr.scale };
+    });
+
+    const gf = $(`coachFingerGrad${fg.id}`);
+    if (gf) {
+      const gx1 = (proj[0].x + proj[1].x) * 0.5;
+      const gy1 = Math.min(proj[0].y, proj[1].y) - proj[1].pr * 0.55;
+      const gx2 = proj[3].x;
+      const gy2 = Math.max(proj[3].y + proj[3].pr * 0.75, gy1 + 28);
+      gf.setAttribute("x1", gx1.toFixed(1));
+      gf.setAttribute("y1", gy1.toFixed(1));
+      gf.setAttribute("x2", gx2.toFixed(1));
+      gf.setAttribute("y2", gy2.toFixed(1));
+    }
+
+    const fgG = svgEl("g", { opacity: fg.isActive ? "0.88" : "0.48" }, tipLayer);
+    drawUnifiedChain(fgG, proj, `url(#coachFingerGrad${fg.id})`, "rgba(186, 230, 253, 0.34)", 0.70);
+
+    // Subtle dorsal PIP & DIP skin crease arcs
+    [1, 2].forEach((jIdx, ci) => {
+      const jp = proj[jIdx], jn = proj[jIdx + 1];
+      const ang = Math.atan2(jn.y - jp.y, jn.x - jp.x);
+      const nx = -Math.sin(ang), ny = Math.cos(ang);
+      const hs = jp.pr * (ci === 0 ? 0.56 : 0.45);
+      svgEl("path", {
+        d: `M ${(jp.x - nx * hs).toFixed(1)} ${(jp.y - ny * hs).toFixed(1)} Q ${(jp.x + Math.cos(ang) * 1.4).toFixed(1)} ${(jp.y + Math.sin(ang) * 1.4).toFixed(1)} ${(jp.x + nx * hs).toFixed(1)} ${(jp.y + ny * hs).toFixed(1)}`,
+        fill: "none", stroke: "rgba(224, 242, 254, 0.48)",
+        "stroke-width": ci === 0 ? "1.15" : "0.95", "stroke-linecap": "round",
+        opacity: fg.isActive ? "0.75" : "0.40"
+      }, fgG);
+    });
+
+    // Proportional rounded fingernail near distal pad
+    const pDip = proj[2], pTip = proj[3];
+    const nAng = Math.atan2(pTip.y - pDip.y, pTip.x - pDip.x) * 180 / Math.PI;
+    const fnX = pDip.x * 0.28 + pTip.x * 0.72, fnY = pDip.y * 0.28 + pTip.y * 0.72;
+    const nr = pTip.pr * 0.86;
+    svgEl("rect", {
+      x: (-nr * 0.52).toFixed(1), y: (-nr * 0.46).toFixed(1),
+      width: (nr * 1.04).toFixed(1), height: (nr * 0.92).toFixed(1), rx: (nr * 0.40).toFixed(1),
+      transform: `translate(${fnX.toFixed(1)} ${fnY.toFixed(1)}) rotate(${nAng.toFixed(1)})`,
+      fill: "rgba(224, 242, 254, 0.26)", stroke: "rgba(224, 242, 254, 0.42)", "stroke-width": "0.8"
+    }, fgG);
+
+    fingerRenderInfo.push({ fg, pts: proj });
+  });
 
   // 8. Next-Note Ghost Ring & Target Active Glow Ring + Crisp Puck (on top of translucent fingers so always legible!)
   if (nextTarget && nextTarget.fret > 0 && nextTarget.finger >= 1 && nextTarget.finger <= 4) {
@@ -3070,11 +3921,11 @@ function renderFretboardHandOverlay(nowRel = 0) {
   }
 
   badgeItems.forEach(({ fg, pts, bx, by }) => {
-    const kp = pts[Math.floor(pts.length * 0.16)];
+    const kp = pts[0];
     if (fg.isActive) {
       svgEl("line", {
         x1: bx.toFixed(1), y1: (by + 10).toFixed(1),
-        x2: kp.x.toFixed(1), y2: (kp.y - 6).toFixed(1),
+        x2: kp.x.toFixed(1), y2: (kp.y - kp.pr * 0.82).toFixed(1),
         stroke: fg.color, "stroke-width": "1.2", opacity: "0.75"
       }, tipLayer);
       svgEl("circle", {
@@ -3089,7 +3940,7 @@ function renderFretboardHandOverlay(nowRel = 0) {
     } else {
       svgEl("line", {
         x1: bx.toFixed(1), y1: (by + 9).toFixed(1),
-        x2: kp.x.toFixed(1), y2: (kp.y - 5).toFixed(1),
+        x2: kp.x.toFixed(1), y2: (kp.y - kp.pr * 0.78).toFixed(1),
         stroke: fg.color, "stroke-width": "1.1", "stroke-dasharray": "3 2", opacity: "0.42"
       }, tipLayer);
       svgEl("circle", {
@@ -3104,100 +3955,103 @@ function renderFretboardHandOverlay(nowRel = 0) {
     }
   });
 
-  // 9b. Thumb Callout Pill safely on the Nut side of the Thumb below 6E
-  {
-    const thEdge = fretCoord(numStrings - 1, tBaseF + 0.1);
-    const tpEdge = project3D(thEdge.wx, halfNeckAt(Math.max(0, Math.min(1, thEdge.t))) + 14, 14);
-    const thPillAnchor = fretCoord(numStrings - 1, tBaseF - 1.1);
-    const tPill = project3D(thPillAnchor.wx, halfNeckAt(Math.max(0, Math.min(1, thPillAnchor.t))) + 52, 8);
-    const pillW = 116;
-    const rawCenterX = tPill.x - dirSign * (pillW * 0.5 + 4);
-    const pillCx = clamp(rawCenterX, pillW * 0.5 + 8, W - pillW * 0.5 - 8);
-    const pillCy = clamp(tPill.y, 18, H - 18);
-    const edgeToThumbX = dirSign > 0 ? pillCx + pillW * 0.5 - 4 : pillCx - pillW * 0.5 + 4;
-    svgEl("path", {
-      d: `M ${(tpEdge.x - dirSign * 14).toFixed(1)} ${(tpEdge.y + 4).toFixed(1)} Q ${((tpEdge.x + edgeToThumbX) * 0.5).toFixed(1)} ${(pillCy + 8).toFixed(1)} ${edgeToThumbX.toFixed(1)} ${pillCy.toFixed(1)}`,
-      fill: "none", stroke: "rgba(251, 146, 60, 0.65)", "stroke-width": "1.3", "stroke-dasharray": "4 3"
-    }, tipLayer);
-    svgEl("rect", {
-      x: (pillCx - pillW * 0.5).toFixed(1), y: (pillCy - 11).toFixed(1),
-      width: pillW, height: "22", rx: "10",
-      fill: "rgba(15, 23, 42, 0.92)", stroke: "rgba(251, 146, 60, 0.55)", "stroke-width": "1.1"
-    }, tipLayer);
-    svgEl("text", {
-      x: pillCx.toFixed(1), y: (pillCy + 3.5).toFixed(1),
-      "text-anchor": "middle", "font-size": "10.5", "font-weight": "700", fill: "#fdba74"
-    }, tipLayer).textContent = "👍 하단 6E 엄지";
-  }
+  // 9b–9d. Detailed Biomechanical Callout Pills (Displayed only when Detailed Coach HUD is toggled ON)
+  if (showDetailedCoachHud) {
+    // 9b. Thumb Callout Pill safely on the Nut side of the Snug 6E Thumb Pad
+    {
+      const thEdgeStartX = thProj[0].x - dirSign * (thProj[0].pr * 0.85);
+      const thEdgeStartY = thProj[0].y + 2;
+      const thPillAnchor = fretCoord(numStrings - 1, Math.max(0.15, thBaseF - 1.25));
+      const tPill = project3D(thPillAnchor.wx, halfNeckAt(Math.max(0, Math.min(1, thPillAnchor.t))) + 46, 6);
+      const pillW = 108;
+      const rawCenterX = tPill.x - dirSign * (pillW * 0.5 + 8);
+      const pillCx = clamp(rawCenterX, pillW * 0.5 + 8, W - pillW * 0.5 - 8);
+      const pillCy = clamp(tPill.y, 18, H - 18);
+      const edgeToThumbX = dirSign > 0 ? pillCx + pillW * 0.5 - 4 : pillCx - pillW * 0.5 + 4;
+      svgEl("path", {
+        d: `M ${thEdgeStartX.toFixed(1)} ${thEdgeStartY.toFixed(1)} Q ${((thEdgeStartX + edgeToThumbX) * 0.5).toFixed(1)} ${(pillCy + 6).toFixed(1)} ${edgeToThumbX.toFixed(1)} ${pillCy.toFixed(1)}`,
+        fill: "none", stroke: "rgba(251, 146, 60, 0.65)", "stroke-width": "1.3", "stroke-dasharray": "4 3"
+      }, tipLayer);
+      svgEl("rect", {
+        x: (pillCx - pillW * 0.5).toFixed(1), y: (pillCy - 11).toFixed(1),
+        width: pillW, height: "22", rx: "10",
+        fill: "rgba(15, 23, 42, 0.92)", stroke: "rgba(251, 146, 60, 0.55)", "stroke-width": "1.1"
+      }, tipLayer);
+      svgEl("text", {
+        x: pillCx.toFixed(1), y: (pillCy + 3.5).toFixed(1),
+        "text-anchor": "middle", "font-size": "10.5", "font-weight": "700", fill: "#fdba74"
+      }, tipLayer).textContent = "6E 엄지 지지";
+    }
 
-  // 9c. ARCH 74° OK Curve & Badge cleanly beside ④ 소지 (flips Left when anchorF > 9)
-  const coachBodySide = anchorF <= 9;
-  {
-    const maxFingerF = Math.max(...fingerDefs.map(f => f.tipF));
-    const minFingerF = Math.min(...fingerDefs.map(f => f.tipF));
-    const fArcBase = coachBodySide
-      ? Math.min(frets - 0.6, maxFingerF + 0.60)
-      : Math.max(0.6, minFingerF - 0.55);
-    const fcA0 = fretCoord(0, fArcBase);
-    const fcA1 = fretCoord(0, fArcBase + (coachBodySide ? 0.30 : -0.30));
-    const fcA2 = fretCoord(0, fArcBase + (coachBodySide ? 0.55 : -0.55));
-    const hw0 = halfNeckAt(Math.max(0, Math.min(1, fcA0.t)));
-    const hw1 = halfNeckAt(Math.max(0, Math.min(1, fcA1.t)));
-    const hw2 = halfNeckAt(Math.max(0, Math.min(1, fcA2.t)));
-    const aOrig = project3D(fcA0.wx, -hw0 - 20, 4);
-    const aPeak = project3D(fcA1.wx, -hw1 - 30, 20);
-    const aTip = project3D(fcA2.wx, -hw2 + 16, 4);
-    svgEl("path", {
-      d: `M ${aOrig.x.toFixed(1)} ${aOrig.y.toFixed(1)} Q ${aPeak.x.toFixed(1)} ${aPeak.y.toFixed(1)} ${aTip.x.toFixed(1)} ${aTip.y.toFixed(1)}`,
-      fill: "none", stroke: "#38bdf8", "stroke-width": "1.75", "stroke-dasharray": "4 3"
-    }, tipLayer);
+    // 9c. ARCH 74° OK Curve & Badge cleanly beside ④ 소지 (flips Left when anchorF > 9)
+    const coachBodySide = anchorF <= 9;
+    {
+      const maxFingerF = Math.max(...fingerDefs.map(f => f.tipF));
+      const minFingerF = Math.min(...fingerDefs.map(f => f.tipF));
+      const fArcBase = coachBodySide
+        ? Math.min(frets - 0.6, maxFingerF + 0.60)
+        : Math.max(0.6, minFingerF - 0.55);
+      const fcA0 = fretCoord(0, fArcBase);
+      const fcA1 = fretCoord(0, fArcBase + (coachBodySide ? 0.30 : -0.30));
+      const fcA2 = fretCoord(0, fArcBase + (coachBodySide ? 0.55 : -0.55));
+      const hw0 = halfNeckAt(Math.max(0, Math.min(1, fcA0.t)));
+      const hw1 = halfNeckAt(Math.max(0, Math.min(1, fcA1.t)));
+      const hw2 = halfNeckAt(Math.max(0, Math.min(1, fcA2.t)));
+      const aOrig = project3D(fcA0.wx, -hw0 - 20, 4);
+      const aPeak = project3D(fcA1.wx, -hw1 - 30, 20);
+      const aTip = project3D(fcA2.wx, -hw2 + 16, 4);
+      svgEl("path", {
+        d: `M ${aOrig.x.toFixed(1)} ${aOrig.y.toFixed(1)} Q ${aPeak.x.toFixed(1)} ${aPeak.y.toFixed(1)} ${aTip.x.toFixed(1)} ${aTip.y.toFixed(1)}`,
+        fill: "none", stroke: "#38bdf8", "stroke-width": "1.75", "stroke-dasharray": "4 3"
+      }, tipLayer);
 
-    const bFret = coachBodySide
-      ? Math.min(frets - 0.5, fArcBase + 2.35)
-      : Math.max(0.8, fArcBase - 1.95);
-    const fcB = fretCoord(0, bFret);
-    const badgeTop = project3D(fcB.wx, -halfNeckAt(Math.max(0, Math.min(1, fcB.t))) - 42, 6);
-    const bW = 108;
-    const bCx = clamp(badgeTop.x, bW * 0.5 + 8, W - bW * 0.5 - 8);
-    const bCy = clamp(badgeTop.y, 26, H - 20);
-    svgEl("line", {
-      x1: aPeak.x.toFixed(1), y1: (aPeak.y - 2).toFixed(1),
-      x2: (bCx + (aPeak.x < bCx ? -bW * 0.5 + 2 : bW * 0.5 - 2)).toFixed(1), y2: bCy.toFixed(1),
-      stroke: "rgba(56, 189, 248, 0.45)", "stroke-width": "1.2", "stroke-dasharray": "3 3"
-    }, tipLayer);
-    svgEl("rect", {
-      x: (bCx - bW * 0.5).toFixed(1), y: (bCy - 12).toFixed(1),
-      width: bW, height: "24", rx: "12",
-      fill: "rgba(15, 23, 42, 0.94)", stroke: "rgba(56, 189, 248, 0.6)", "stroke-width": "1.2"
-    }, tipLayer);
-    svgEl("text", {
-      x: bCx.toFixed(1), y: (bCy + 4).toFixed(1),
-      "text-anchor": "middle", "font-size": "11.2", "font-weight": "800", fill: "#7dd3fc"
-    }, tipLayer).textContent = "ARCH 74° OK";
-  }
+      const bFret = coachBodySide
+        ? Math.min(frets - 0.5, fArcBase + 2.35)
+        : Math.max(0.8, fArcBase - 1.95);
+      const fcB = fretCoord(0, bFret);
+      const badgeTop = project3D(fcB.wx, -halfNeckAt(Math.max(0, Math.min(1, fcB.t))) - 42, 6);
+      const bW = 108;
+      const bCx = clamp(badgeTop.x, bW * 0.5 + 8, W - bW * 0.5 - 8);
+      const bCy = clamp(badgeTop.y, 26, H - 20);
+      svgEl("line", {
+        x1: aPeak.x.toFixed(1), y1: (aPeak.y - 2).toFixed(1),
+        x2: (bCx + (aPeak.x < bCx ? -bW * 0.5 + 2 : bW * 0.5 - 2)).toFixed(1), y2: bCy.toFixed(1),
+        stroke: "rgba(56, 189, 248, 0.45)", "stroke-width": "1.2", "stroke-dasharray": "3 3"
+      }, tipLayer);
+      svgEl("rect", {
+        x: (bCx - bW * 0.5).toFixed(1), y: (bCy - 12).toFixed(1),
+        width: bW, height: "24", rx: "12",
+        fill: "rgba(15, 23, 42, 0.94)", stroke: "rgba(56, 189, 248, 0.6)", "stroke-width": "1.2"
+      }, tipLayer);
+      svgEl("text", {
+        x: bCx.toFixed(1), y: (bCy + 4).toFixed(1),
+        "text-anchor": "middle", "font-size": "11.2", "font-weight": "800", fill: "#7dd3fc"
+      }, tipLayer).textContent = `ARCH ${archDisplayDeg}° OK`;
+    }
 
-  // 9d. HAND POS Dock cleanly below open frets away from the Thumb & Wrist
-  {
-    const dFret = coachBodySide ? Math.min(frets - 1.5, anchorF + 6.4) : Math.max(1.2, anchorF - 2.4);
-    const fcD = fretCoord(numStrings - 1, dFret);
-    const dockAnchor = project3D(fcD.wx, halfNeckAt(Math.max(0, Math.min(1, fcD.t))) + 54, -4);
-    const dText = barreInfo
-      ? `BARRE ${barreInfo.fret}F (${currentVoicing ? currentVoicing.name : ""})`
-      : isLeftHand
-        ? `HAND POS: ${minDispF}F~${maxDispF}F · 오른손(④소지 ← ①검지)`
-        : `HAND POS: ${minDispF}F~${maxDispF}F · 왼손(①검지 → ④소지)`;
-    const dockW = barreInfo ? 236 : 268;
-    const dockCx = clamp(dockAnchor.x, dockW * 0.5 + 10, W - dockW * 0.5 - 10);
-    const dockCy = clamp(dockAnchor.y, 24, H - 22);
-    svgEl("rect", {
-      x: (dockCx - dockW * 0.5).toFixed(1), y: (dockCy - 15).toFixed(1),
-      width: dockW, height: "30", rx: "10",
-      fill: "rgba(15, 23, 42, 0.92)", stroke: "rgba(148, 163, 184, 0.38)", "stroke-width": "1.2"
-    }, tipLayer);
-    svgEl("text", {
-      x: dockCx.toFixed(1), y: (dockCy + 4).toFixed(1),
-      "text-anchor": "middle", "font-size": "11.2", "font-weight": "700", fill: "#e2e8f0"
-    }, tipLayer).textContent = dText;
+    // 9d. HAND POS Dock cleanly below open frets away from the Thumb & Wrist
+    {
+      const dFret = coachBodySide ? Math.min(frets - 1.5, anchorF + 6.4) : Math.max(1.2, anchorF - 2.4);
+      const fcD = fretCoord(numStrings - 1, dFret);
+      const dockAnchor = project3D(fcD.wx, halfNeckAt(Math.max(0, Math.min(1, fcD.t))) + 54, -4);
+      const dText = barreInfo
+        ? `BARRE ${barreInfo.fret}F (${currentVoicing ? currentVoicing.name : ""})`
+        : isLeftHand
+          ? `HAND POS: ${minDispF}F~${maxDispF}F · 오른손(④소지 ← ①검지)`
+          : `HAND POS: ${minDispF}F~${maxDispF}F · 왼손(①검지 → ④소지)`;
+      const dockW = barreInfo ? 236 : 268;
+      const dockCx = clamp(dockAnchor.x, dockW * 0.5 + 10, W - dockW * 0.5 - 10);
+      const dockCy = clamp(dockAnchor.y, 24, H - 22);
+      svgEl("rect", {
+        x: (dockCx - dockW * 0.5).toFixed(1), y: (dockCy - 15).toFixed(1),
+        width: dockW, height: "30", rx: "10",
+        fill: "rgba(15, 23, 42, 0.92)", stroke: "rgba(148, 163, 184, 0.38)", "stroke-width": "1.2"
+      }, tipLayer);
+      svgEl("text", {
+        x: dockCx.toFixed(1), y: (dockCy + 4).toFixed(1),
+        "text-anchor": "middle", "font-size": "11.2", "font-weight": "700", fill: "#e2e8f0"
+      }, tipLayer).textContent = dText;
+    }
   }
 }
 
@@ -3429,8 +4283,11 @@ function updateMusicTheoryCoach(force = false) {
     drawer.style.display = (theoryDeepExpanded && appMode !== "quiz") ? "grid" : "none";
   }
 
+  const isLick = guideMode === "lick";
+  const activeLickObj = (isLick && typeof getActiveLick === "function") ? getActiveLick() : null;
   const renderKey = [
     lang, appMode, rootPc, scaleId, guideMode, chordTypeVal,
+    isLick && activeLickObj ? activeLickObj.id : "",
     activeVoicing ? activeVoicing.name : "",
     noteInfo.notePc, noteInfo.locLabel,
     theoryCalloutEnabled ? 1 : 0, theoryDeepExpanded ? 1 : 0
@@ -3451,9 +4308,15 @@ function updateMusicTheoryCoach(force = false) {
       if (rPills) rPills.textContent = "";
       if (rInsight) rInsight.textContent = ui.quizHidden;
     } else {
+      const lTitle = (isLick && activeLickObj && activeLickObj.title)
+        ? (activeLickObj.title[LANG] || activeLickObj.title.en)
+        : "";
+      const lInsight = (isLick && activeLickObj && activeLickObj.insight)
+        ? (activeLickObj.insight[LANG] || activeLickObj.insight.en)
+        : "";
       const ctxTitle = isChord
         ? `${NOTE[rootPc]} ${t("chord_" + chordTypeVal)}`
-        : `${NOTE[rootPc]} ${t("scale_" + scaleId)}`;
+        : (isLick && lTitle ? `${NOTE[rootPc]} · ${lTitle}` : `${NOTE[rootPc]} ${t("scale_" + scaleId)}`);
       if (rTitle) rTitle.textContent = ctxTitle;
 
       if (rPills) {
@@ -3473,7 +4336,9 @@ function updateMusicTheoryCoach(force = false) {
       }
 
       if (rInsight) {
-        rInsight.textContent = `${noteInfo.displayNote} · ${noteInfo.intervalTitle}(${noteInfo.deg}) · ${noteInfo.role}`;
+        rInsight.textContent = (isLick && lInsight)
+          ? lInsight
+          : `${noteInfo.displayNote} · ${noteInfo.intervalTitle}(${noteInfo.deg}) · ${noteInfo.role}`;
       }
 
       if (theoryDeepExpanded) {
@@ -3628,6 +4493,16 @@ function updateFretboardLit() {
     }
   }
 
+  const isLickMode = (appMode !== "rhythm") && (guideMode === "lick" && currentInstrument !== "bass");
+  const lSteps = (isLickMode && typeof getResolvedLickSteps === "function") ? getResolvedLickSteps() : [];
+  const activeLickIdx = isLickChallengeActive
+    ? Math.min(lickChallengeStepIdx, Math.max(0, lSteps.length - 1))
+    : (isAutoDemoPlaying ? lickPreviewStepIdx : lickPreviewStepIdx);
+  const lNow = isLickMode ? (lSteps[activeLickIdx] || null) : null;
+  const lNext = isLickMode ? (lSteps[activeLickIdx + 1] || null) : null;
+
+  const applyBoxFocus = (appMode !== "rhythm") && (guideMode === "scale") && (practiceBoxId !== "all");
+
   for (let i = 0; i < fretboardNoteElements.length; i++) {
     const g = fretboardNoteElements[i];
     const notePc = parseInt(g.getAttribute("data-pc"), 10);
@@ -3635,18 +4510,26 @@ function updateFretboardLit() {
     const fret = parseInt(g.getAttribute("data-fret"), 10);
     const isLit = litPcs.includes(notePc);
     const isJamTarget = isJamPlaying && jamTargetChordPcs.includes(notePc);
-    const isRhythmNow = rNow && rNow.s === sIdx && rNow.fret === fret;
-    const isRhythmNext = rNext && rNext.s === sIdx && rNext.fret === fret && !isRhythmNow;
+    const isJamGuide = isJamPlaying && jamGuideTonePcs.includes(notePc);
+    const isJamRoot = isJamPlaying && jamCurrentRootPc === notePc;
+    const isLickStep = isLickMode && lSteps.some(st => st.s === sIdx && st.fret === fret);
+    const isRhythmNow = (rNow && rNow.s === sIdx && rNow.fret === fret) || (isLickMode && lNow && lNow.s === sIdx && lNow.fret === fret);
+    const isRhythmNext = ((rNext && rNext.s === sIdx && rNext.fret === fret) || (isLickMode && lNext && lNext.s === sIdx && lNext.fret === fret)) && !isRhythmNow;
     const isRhythmNext2 = rNext2 && rNext2.s === sIdx && rNext2.fret === fret && !isRhythmNow && !isRhythmNext;
+    const outOfFocusBox = (applyBoxFocus && !isFretInPracticeBox(sIdx, fret, practiceBoxId)) || (isLickMode && !isLickStep);
 
     g.classList.toggle("is-lit", isLit);
     g.classList.toggle("is-jam", isJamTarget && !isLit);
+    g.classList.toggle("is-jam-guide", isJamGuide && !isLit);
+    g.classList.toggle("is-jam-root", isJamRoot && !isLit);
+    g.classList.toggle("is-lick-step", isLickStep);
     g.classList.toggle("is-rhythm-target", !!isRhythmNow);
     g.classList.toggle("is-rhythm-next", !!isRhythmNext);
     g.classList.toggle("is-rhythm-next2", !!isRhythmNext2);
+    g.classList.toggle("is-box-dim", outOfFocusBox && !isLit);
   }
   const nowRel = isRhythmPlaying && audioCtx ? (audioCtx.currentTime - rhythmStartTime) - (rhythmLatencyMs / 1000) : 0;
-  updateStringVibrationOverlay(rNow);
+  updateStringVibrationOverlay(rNow || lNow);
   renderFretboardHandOverlay(nowRel);
   if (appMode === "rhythm") {
     drawRhythmHighway(nowRel);
@@ -3730,7 +4613,47 @@ function updateTunerUI(detected) {
 }
 
 function isCurrentModeMinor() {
+  if (guideMode === "lick" && currentInstrument !== "bass") {
+    if (isLickChallengeActive) stopLickChallenge();
+    const lSteps = getResolvedLickSteps();
+    if (lSteps.length === 0) return;
+
+    isAutoDemoPlaying = true;
+    lickPreviewStepIdx = 0;
+    syncHarmonyConsoleUI();
+
+    const msPerBeat = 60000 / Math.max(50, lickBpm || 84);
+    let elapsedMs = 0;
+    lSteps.forEach((st, idx) => {
+      const tid = setTimeout(() => {
+        if (!isAutoDemoPlaying) return;
+        playMidiNote(st.midi);
+        lickPreviewStepIdx = idx;
+        hoveredFretNote = { s: st.s, fret: st.fret, finger: st.finger, pc: st.pc, midi: st.midi };
+        litPcs = [st.pc];
+        if ($("bigNote")) $("bigNote").textContent = NOTE[st.pc];
+        if ($("degTxt")) $("degTxt").textContent = t("degPrefix") + (DEG[pc(st.midi - rootPc)] || "");
+        if ($("hz")) $("hz").textContent = `${Math.round(midiToFreq(st.midi))}Hz`;
+        updateHudArcGauge(0, false);
+        const v = $("verdict");
+        if (v) { v.textContent = t("verdictInScale"); v.className = "verdict ok"; }
+        renderLickTracker(idx);
+        updateFretboardLit();
+      }, elapsedMs);
+      autoDemoTimers.push(tid);
+      elapsedMs += Math.round((st.beats || 0.5) * msPerBeat);
+    });
+
+    const endTid = setTimeout(() => {
+      stopAutoDemo();
+      renderLickTracker(-1);
+    }, elapsedMs + 420);
+    autoDemoTimers.push(endTid);
+    return;
+  }
+
   if (guideMode === "chord") {
+    if (typeof onRoutineEvent === "function") onRoutineEvent("chord_demo", { chordTypeVal, currentVoicingIdx });
     return chordTypeVal === "minor" || chordTypeVal === "min7";
   }
   return ["natural_minor", "harmonic_minor", "melodic_minor", "minor_pent", "blues", "dorian", "phrygian"].includes(scaleId);
@@ -3813,8 +4736,22 @@ function renderCircleOfFifths() {
   }
 }
 
-// ---------- HUD Arc Strobe Pitch Gauge Helper ----------
+// ---------- HUD Arc / Inline Pitch Cents Helper ----------
 function updateHudArcGauge(cents, isIdle = false) {
+  const inlineCents = $("hudInlineCents");
+  if (inlineCents) {
+    if (isIdle) {
+      inlineCents.textContent = "";
+      inlineCents.style.color = "";
+    } else {
+      const absC = Math.abs(cents);
+      const col = absC <= 12 ? "#4ade80" : (absC <= 28 ? "#facc15" : "#f87171");
+      const rounded = Math.round(cents);
+      inlineCents.textContent = `· ${rounded > 0 ? "+" : ""}${rounded}¢`;
+      inlineCents.style.color = col;
+    }
+  }
+
   const needle = $("hudArcNeedle");
   const pivot = $("hudArcPivot");
   const centsTxt = $("hudArcCents");
@@ -3853,6 +4790,11 @@ function updatePoly(data) {
   const activeNotes = data.notes || [];
   const chroma = data.chroma || [];
   const rms = data.rms || 0;
+
+  if (isAutoDemoPlaying) {
+    if (activeNotes.length === 0 && (!data.f || data.f <= 0)) return;
+    stopAutoDemo(true);
+  }
 
   // 1. Accumulate chroma for Scale Scanner if scanning
   if (isScanning && chroma && chroma.length === 12) {
@@ -3932,10 +4874,53 @@ function updatePoly(data) {
   if (isRhythmPlaying) {
     checkRhythmHit(activeNotes.length > 0 ? activeNotes : [{ f: primaryF, midi: firstMidi }], primaryF, firstMidi, cents);
   }
+  if (isLickChallengeActive && typeof checkLickChallengeHit === "function") {
+    checkLickChallengeHit(firstMidi, cents);
+  }
 
   if (quizMode) {
     const p = pc(firstMidi);
-    if (guideMode === "chord") {
+    if (guideMode === "lick" && currentInstrument !== "bass") {
+    if (isLickChallengeActive) stopLickChallenge();
+    const lSteps = getResolvedLickSteps();
+    if (lSteps.length === 0) return;
+
+    isAutoDemoPlaying = true;
+    lickPreviewStepIdx = 0;
+    syncHarmonyConsoleUI();
+
+    const msPerBeat = 60000 / Math.max(50, lickBpm || 84);
+    let elapsedMs = 0;
+    lSteps.forEach((st, idx) => {
+      const tid = setTimeout(() => {
+        if (!isAutoDemoPlaying) return;
+        playMidiNote(st.midi);
+        lickPreviewStepIdx = idx;
+        hoveredFretNote = { s: st.s, fret: st.fret, finger: st.finger, pc: st.pc, midi: st.midi };
+        litPcs = [st.pc];
+        if ($("bigNote")) $("bigNote").textContent = NOTE[st.pc];
+        if ($("degTxt")) $("degTxt").textContent = t("degPrefix") + (DEG[pc(st.midi - rootPc)] || "");
+        if ($("hz")) $("hz").textContent = `${Math.round(midiToFreq(st.midi))}Hz`;
+        updateHudArcGauge(0, false);
+        const v = $("verdict");
+        if (v) { v.textContent = t("verdictInScale"); v.className = "verdict ok"; }
+        renderLickTracker(idx);
+        updateFretboardLit();
+      }, elapsedMs);
+      autoDemoTimers.push(tid);
+      elapsedMs += Math.round((st.beats || 0.5) * msPerBeat);
+    });
+
+    const endTid = setTimeout(() => {
+      stopAutoDemo();
+      renderLickTracker(-1);
+    }, elapsedMs + 420);
+    autoDemoTimers.push(endTid);
+    return;
+  }
+
+  if (guideMode === "chord") {
+    if (typeof onRoutineEvent === "function") onRoutineEvent("chord_demo", { chordTypeVal, currentVoicingIdx });
       const noteNames = activeNotes.map(n => NOTE[pc(n.midi)]).join(" · ");
       $("bigNote").textContent = noteNames || NOTE[p];
       if (!lock) {
@@ -3943,7 +4928,7 @@ function updatePoly(data) {
         if (hmmState < 24) {
           const rootIndex = hmmState % 12;
           const isMinor = (hmmState >= 12);
-          const targetIsMinor = (chordTypeVal === "minor" || chordTypeVal === "min7");
+          const targetIsMinor = ["minor", "min7", "min6", "min9", "m7b5", "dim7"].includes(chordTypeVal);
           const rootMatches = (rootIndex === pc(rootPc + targetInterval));
           const qualityMatches = (isMinor === targetIsMinor);
           if (rootMatches && qualityMatches) {
@@ -3985,6 +4970,10 @@ function updatePoly(data) {
 
 function update(res) {
   const v = $("verdict");
+  if (isAutoDemoPlaying) {
+    if (res.f < 0) return;
+    stopAutoDemo(true);
+  }
   if (res.f < 0) {
     $("bigNote").textContent = "––";
     $("degTxt").textContent = "";
@@ -4033,9 +5022,52 @@ function update(res) {
   if (isRhythmPlaying) {
     checkRhythmHit([{ f: res.f, midi: m }], res.f, m, cents);
   }
+  if (isLickChallengeActive && typeof checkLickChallengeHit === "function") {
+    checkLickChallengeHit(m, cents);
+  }
 
   if (quizMode) {
-    if (guideMode === "chord") {
+    if (guideMode === "lick" && currentInstrument !== "bass") {
+    if (isLickChallengeActive) stopLickChallenge();
+    const lSteps = getResolvedLickSteps();
+    if (lSteps.length === 0) return;
+
+    isAutoDemoPlaying = true;
+    lickPreviewStepIdx = 0;
+    syncHarmonyConsoleUI();
+
+    const msPerBeat = 60000 / Math.max(50, lickBpm || 84);
+    let elapsedMs = 0;
+    lSteps.forEach((st, idx) => {
+      const tid = setTimeout(() => {
+        if (!isAutoDemoPlaying) return;
+        playMidiNote(st.midi);
+        lickPreviewStepIdx = idx;
+        hoveredFretNote = { s: st.s, fret: st.fret, finger: st.finger, pc: st.pc, midi: st.midi };
+        litPcs = [st.pc];
+        if ($("bigNote")) $("bigNote").textContent = NOTE[st.pc];
+        if ($("degTxt")) $("degTxt").textContent = t("degPrefix") + (DEG[pc(st.midi - rootPc)] || "");
+        if ($("hz")) $("hz").textContent = `${Math.round(midiToFreq(st.midi))}Hz`;
+        updateHudArcGauge(0, false);
+        const v = $("verdict");
+        if (v) { v.textContent = t("verdictInScale"); v.className = "verdict ok"; }
+        renderLickTracker(idx);
+        updateFretboardLit();
+      }, elapsedMs);
+      autoDemoTimers.push(tid);
+      elapsedMs += Math.round((st.beats || 0.5) * msPerBeat);
+    });
+
+    const endTid = setTimeout(() => {
+      stopAutoDemo();
+      renderLickTracker(-1);
+    }, elapsedMs + 420);
+    autoDemoTimers.push(endTid);
+    return;
+  }
+
+  if (guideMode === "chord") {
+    if (typeof onRoutineEvent === "function") onRoutineEvent("chord_demo", { chordTypeVal, currentVoicingIdx });
       $("bigNote").textContent = NOTE[p];
       const hit = targetChordPcs.includes(p);
       if (!lock && hit && Math.abs(cents) < 40) {
@@ -4128,6 +5160,7 @@ async function connect(id) {
 }
 
 async function start() {
+  if (isAutoDemoPlaying) stopAutoDemo();
   $("err").textContent = "";
   const devId = $("deviceSel") ? $("deviceSel").value : "mic_default";
   try {
@@ -4164,6 +5197,7 @@ async function start() {
 }
 
 function stop() {
+  if (isAutoDemoPlaying) stopAutoDemo();
   running = false; if (raf) cancelAnimationFrame(raf);
   if (isRecording) {
     try { stopRecording(); } catch (e) { }
@@ -4223,18 +5257,55 @@ function newQuiz() {
   const set = SCALES[scaleId];
   targetInterval = set[Math.floor(Math.random() * set.length)];
 
+  if (guideMode === "lick" && currentInstrument !== "bass") {
+    if (isLickChallengeActive) stopLickChallenge();
+    const lSteps = getResolvedLickSteps();
+    if (lSteps.length === 0) return;
+
+    isAutoDemoPlaying = true;
+    lickPreviewStepIdx = 0;
+    syncHarmonyConsoleUI();
+
+    const msPerBeat = 60000 / Math.max(50, lickBpm || 84);
+    let elapsedMs = 0;
+    lSteps.forEach((st, idx) => {
+      const tid = setTimeout(() => {
+        if (!isAutoDemoPlaying) return;
+        playMidiNote(st.midi);
+        lickPreviewStepIdx = idx;
+        hoveredFretNote = { s: st.s, fret: st.fret, finger: st.finger, pc: st.pc, midi: st.midi };
+        litPcs = [st.pc];
+        if ($("bigNote")) $("bigNote").textContent = NOTE[st.pc];
+        if ($("degTxt")) $("degTxt").textContent = t("degPrefix") + (DEG[pc(st.midi - rootPc)] || "");
+        if ($("hz")) $("hz").textContent = `${Math.round(midiToFreq(st.midi))}Hz`;
+        updateHudArcGauge(0, false);
+        const v = $("verdict");
+        if (v) { v.textContent = t("verdictInScale"); v.className = "verdict ok"; }
+        renderLickTracker(idx);
+        updateFretboardLit();
+      }, elapsedMs);
+      autoDemoTimers.push(tid);
+      elapsedMs += Math.round((st.beats || 0.5) * msPerBeat);
+    });
+
+    const endTid = setTimeout(() => {
+      stopAutoDemo();
+      renderLickTracker(-1);
+    }, elapsedMs + 420);
+    autoDemoTimers.push(endTid);
+    return;
+  }
+
   if (guideMode === "chord") {
-    const chordTypes = ["major", "minor", "dom7", "maj7", "min7"];
+    if (typeof onRoutineEvent === "function") onRoutineEvent("chord_demo", { chordTypeVal, currentVoicingIdx });
+    const chordTypes = ["major", "minor", "dom7", "maj7", "min7", "sus2", "sus4", "maj6", "m7b5"];
     const selectedType = chordTypes[Math.floor(Math.random() * chordTypes.length)];
     const targetRootPc = pc(rootPc + targetInterval);
     const rootName = NOTE[targetRootPc];
     const typeLabel = t("chord_" + selectedType);
 
     targetChordName = `${rootName} ${typeLabel}`;
-    const chordIntervalsMap = {
-      major: [0, 4, 7], minor: [0, 3, 7], dom7: [0, 4, 7, 10], maj7: [0, 4, 7, 11], min7: [0, 3, 7, 10]
-    };
-    targetChordPcs = (chordIntervalsMap[selectedType] || [0, 4, 7]).map(i => pc(targetRootPc + i));
+    targetChordPcs = getChordPcs(targetRootPc, selectedType);
     updateChordQuizPrompt();
   } else {
     const targetNoteName = labelMode === "deg" ? DEG[targetInterval] : NOTE[pc(rootPc + targetInterval)];
@@ -4247,7 +5318,7 @@ function updateChordQuizPrompt() {
   const missingPcs = targetChordPcs.filter(p => !detectedPcs.includes(p));
   const missingNames = missingPcs.map(p => NOTE[p]).join(", ");
   if (missingPcs.length === 0) {
-    $("prompt").textContent = `🎉 ${targetChordName} ${t("promptChordComplete")}`;
+    $("prompt").textContent = `✓ ${targetChordName} ${t("promptChordComplete")}`;
   } else {
     $("prompt").textContent = `${t("promptPlayChord")}: ${targetChordName} (${t("promptMissing")}: ${missingNames})`;
   }
@@ -4257,6 +5328,7 @@ function quizSolved() {
   lock = true; score++; streak++;
   $("scoreEl").textContent = score; $("streakEl").textContent = streak;
   $("verdict").textContent = t("verdictOk"); $("verdict").className = "verdict ok";
+  if (typeof onRoutineEvent === "function") onRoutineEvent("quiz_solved");
   setTimeout(() => { if (running && quizMode) newQuiz(); }, 900);
 }
 
@@ -4293,36 +5365,50 @@ function playMidiNote(midi) {
   osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch (e) { } };
 }
 
-function playJamSynthChord(rootPcVal, isMinor, durationSec = 2.0, time = (audioCtx ? audioCtx.currentTime : 0)) {
+function playJamSynthChord(chordSpecOrRootPc, isMinorLegacy = false, durationSec = 2.0, time = (audioCtx ? audioCtx.currentTime : 0)) {
   try { ensureAudioCtx(); } catch (e) { return; }
-  const thirdInterval = isMinor ? 3 : 4;
-  const chordNotes = [rootPcVal + 48, rootPcVal + thirdInterval + 48, rootPcVal + 7 + 48];
+  const isSpec = chordSpecOrRootPc && typeof chordSpecOrRootPc === "object";
+  const rPc = isSpec ? chordSpecOrRootPc.chordRootPc : chordSpecOrRootPc;
+  const ivs = isSpec && Array.isArray(chordSpecOrRootPc.intervals)
+    ? chordSpecOrRootPc.intervals
+    : [0, isMinorLegacy ? 3 : 4, 7];
+
+  const bassMidi = rPc + 36;
+  const chordMidis = [bassMidi, ...ivs.map(iv => rPc + 48 + iv)];
   const baseTime = Math.max(audioCtx.currentTime, time);
 
-  chordNotes.forEach((midi, idx) => {
+  const scheduleVoice = (midi, startAt, dur, peakGain, oscType) => {
     const freq = midiToFreq(midi);
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
+    osc.type = oscType;
+    osc.frequency.setValueAtTime(freq, startAt);
 
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(freq, baseTime);
-
-    const startTime = baseTime + (idx * 0.03);
-    const stopTime = startTime + durationSec;
-
-    gain.gain.setValueAtTime(0.001, startTime);
-    gain.gain.exponentialRampToValueAtTime(0.15, startTime + 0.05);
-    gain.gain.exponentialRampToValueAtTime(0.0001, stopTime);
+    gain.gain.setValueAtTime(0.001, startAt);
+    gain.gain.exponentialRampToValueAtTime(peakGain, startAt + 0.035);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
 
     osc.connect(gain);
     const dest = getMasterSynthBus();
     if (dest) gain.connect(dest);
-
-    osc.start(startTime);
-    osc.stop(stopTime);
-
+    osc.start(startAt);
+    osc.stop(startAt + dur + 0.02);
     osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch (e) { } };
+  };
+
+  chordMidis.forEach((midi, idx) => {
+    const startTime = baseTime + (idx * 0.022);
+    const g = idx === 0 ? 0.14 : 0.095;
+    scheduleVoice(midi, startTime, durationSec * 0.92, g, idx === 0 ? "sine" : "triangle");
   });
+
+  // Soft beat-3 comping re-articulation for richer 4/4 groove
+  if (durationSec >= 1.2) {
+    const halfTime = baseTime + durationSec * 0.5;
+    ivs.slice(0, 3).forEach((iv, idx) => {
+      scheduleVoice(rPc + 48 + iv, halfTime + idx * 0.015, durationSec * 0.45, 0.06, "triangle");
+    });
+  }
 }
 
 function playMetronomeClick(accentLevel, time = (audioCtx ? audioCtx.currentTime : 0)) {
@@ -4481,14 +5567,59 @@ function finishScan() {
 
 let nextJamTime = 0;
 
+function rebuildJamProgSel() {
+  const sel = $("jamProgSel");
+  if (!sel) return;
+  const prev = jamProgressionKey;
+  sel.textContent = "";
+  const order = [
+    "pop", "blues12", "minor_blues", "citypop", "jpop_royal",
+    "neosoul", "jazz", "minor_251", "dorian_vamp",
+    "mixolydian_vamp", "andalusian", "ballad_canon", "sad"
+  ];
+  order.forEach(k => {
+    if (!JAM_PROGRESSIONS[k]) return;
+    const o = document.createElement("option");
+    o.value = k;
+    o.textContent = t("jamProg_" + k);
+    sel.appendChild(o);
+  });
+  jamProgressionKey = JAM_PROGRESSIONS[prev] ? prev : "pop";
+  sel.value = jamProgressionKey;
+}
+
+function syncJamStageBanner(nextChordLabel = "") {
+  const pill = $("liveJamStagePill");
+  const legendWrap = $("legendJamWrap");
+  if (legendWrap) legendWrap.style.display = isJamPlaying ? "inline-flex" : "none";
+  if (!pill) return;
+
+  if (!isJamPlaying || !jamStepSpec) {
+    pill.style.display = "none";
+    return;
+  }
+  pill.style.display = "inline-flex";
+  const chordName = `${NOTE[jamStepSpec.chordRootPc]}${jamStepSpec.suffix}`;
+  const guideNames = jamGuideTonePcs.map(p => NOTE[p]).join(" · ");
+  const prog = JAM_PROGRESSIONS[jamProgressionKey] || JAM_PROGRESSIONS.pop;
+  const curBar = ((jamBarIndex % prog.length) + prog.length) % prog.length + 1;
+
+  if ($("liveJamChordTxt")) $("liveJamChordTxt").textContent = chordName;
+  if ($("liveJamNextTxt")) $("liveJamNextTxt").textContent = nextChordLabel ? `→ ${nextChordLabel}` : "";
+  if ($("liveJamGuideTxt")) $("liveJamGuideTxt").textContent = `${t("jamGuideTonesLbl")}: ${guideNames}`;
+  if ($("liveJamBarTxt")) $("liveJamBarTxt").textContent = `${curBar}/${prog.length}`;
+}
+
 function startJamTrack() {
   if (isJamPlaying) return;
   ensureAudioCtx();
   isJamPlaying = true;
   jamBarIndex = 0;
   nextJamTime = audioCtx.currentTime + 0.05;
-  $("btnJam").textContent = t("btnJamStop");
-  $("btnJam").className = "btn-primary-action danger";
+  if ($("btnJam")) {
+    $("btnJam").textContent = t("btnJamStop");
+    $("btnJam").className = "btn-primary-action danger";
+  }
   stepJamTrack();
 }
 
@@ -4497,11 +5628,18 @@ function stopJamTrack() {
   if (jamTimer) clearTimeout(jamTimer);
   jamTimer = null;
   jamTargetChordPcs = [];
-  $("btnJam").textContent = t("btnJamPlay");
-  $("btnJam").className = "btn-primary-action";
-  $("jamCurrentChord").textContent = "––";
+  jamGuideTonePcs = [];
+  jamCurrentRootPc = null;
+  jamStepSpec = null;
+  if ($("btnJam")) {
+    $("btnJam").textContent = t("btnJamPlay");
+    $("btnJam").className = "btn-primary-action";
+  }
+  if ($("jamCurrentChord")) $("jamCurrentChord").textContent = "––";
+  if ($("jamGuideTonesTxt")) $("jamGuideTonesTxt").textContent = "";
   const prog = JAM_PROGRESSIONS[jamProgressionKey] || JAM_PROGRESSIONS.pop;
   if ($("jamBarCounter")) $("jamBarCounter").textContent = `${t("lblBar")} 1/${prog.length}`;
+  syncJamStageBanner();
   drawFB();
 }
 
@@ -4512,19 +5650,42 @@ function stepJamTrack() {
   const prog = JAM_PROGRESSIONS[jamProgressionKey] || JAM_PROGRESSIONS.pop;
   const barIdxInProg = jamBarIndex % prog.length;
   const chordItem = prog[barIdxInProg];
-  const degreeOffset = chordItem.deg;
-  const isMinorChord = chordItem.isMinor;
+  const nextItem = prog[(barIdxInProg + 1) % prog.length];
 
-  const currentChordRootPc = pc(rootPc + degreeOffset);
-  const thirdInterval = isMinorChord ? 3 : 4;
-  jamTargetChordPcs = [currentChordRootPc, pc(currentChordRootPc + thirdInterval), pc(currentChordRootPc + 7)];
+  const getSpec = (item) => {
+    if (globalThis.GuitarContentPack && globalThis.GuitarContentPack.getJamChordSpec) {
+      return globalThis.GuitarContentPack.getJamChordSpec(rootPc, item);
+    }
+    const r = pc(rootPc + (item.deg || 0));
+    const isM = !!item.isMinor || item.quality === "min" || item.quality === "m7";
+    return {
+      chordRootPc: r,
+      suffix: isM ? "m" : "",
+      intervals: [0, isM ? 3 : 4, 7],
+      guideIntervals: [isM ? 3 : 4],
+      chordPcs: [r, pc(r + (isM ? 3 : 4)), pc(r + 7)],
+      guidePcs: [pc(r + (isM ? 3 : 4))]
+    };
+  };
 
-  const chordName = `${NOTE[currentChordRootPc]} ${isMinorChord ? "m" : "Maj"}`;
-  $("jamCurrentChord").textContent = chordName;
+  const spec = getSpec(chordItem);
+  const nextSpec = getSpec(nextItem);
+  jamStepSpec = spec;
+  jamCurrentRootPc = spec.chordRootPc;
+  jamTargetChordPcs = spec.chordPcs;
+  jamGuideTonePcs = spec.guidePcs;
+
+  const chordName = `${NOTE[spec.chordRootPc]}${spec.suffix}`;
+  const nextChordName = `${NOTE[nextSpec.chordRootPc]}${nextSpec.suffix}`;
+  const guideNames = spec.guidePcs.map(p => NOTE[p]).join(" · ");
+
+  if ($("jamCurrentChord")) $("jamCurrentChord").textContent = chordName;
+  if ($("jamGuideTonesTxt")) $("jamGuideTonesTxt").textContent = `${t("jamGuideTonesLbl")}: ${guideNames}`;
   if ($("jamBarCounter")) $("jamBarCounter").textContent = `${t("lblBar")} ${barIdxInProg + 1}/${prog.length}`;
+  syncJamStageBanner(nextChordName);
 
   const barDurationSec = (60 / jamBpm) * 4;
-  playJamSynthChord(currentChordRootPc, isMinorChord, barDurationSec, nextJamTime);
+  playJamSynthChord(spec, false, barDurationSec, nextJamTime);
   drawFB();
 
   jamBarIndex++;
@@ -4592,13 +5753,56 @@ function stepMetronome() {
 
 function rebuildScaleSel() {
   const sel = $("scaleSel"); if (!sel) return;
-  sel.innerHTML = "";
-  SCALE_IDS.forEach(id => {
-    const o = document.createElement("option");
-    o.value = id; o.textContent = t("scale_" + id);
-    sel.appendChild(o);
-  });
+  sel.textContent = "";
+  const cp = globalThis.GuitarContentPack;
+  if (cp && cp.SCALE_GROUPS) {
+    Object.entries(cp.SCALE_GROUPS).forEach(([grpKey, ids]) => {
+      const og = document.createElement("optgroup");
+      og.label = t("scale_cat_" + grpKey);
+      ids.forEach(id => {
+        if (!SCALES[id]) return;
+        const o = document.createElement("option");
+        o.value = id;
+        o.textContent = t("scale_" + id);
+        og.appendChild(o);
+      });
+      if (og.children.length > 0) sel.appendChild(og);
+    });
+  } else {
+    SCALE_IDS.forEach(id => {
+      const o = document.createElement("option");
+      o.value = id; o.textContent = t("scale_" + id);
+      sel.appendChild(o);
+    });
+  }
+  if (!SCALES[scaleId]) scaleId = "minor_pent";
   sel.value = scaleId;
+}
+
+function rebuildChordTypeSel() {
+  const sel = $("chordTypeSel"); if (!sel) return;
+  sel.textContent = "";
+  const cp = globalThis.GuitarContentPack;
+  if (cp && cp.CHORD_GROUPS) {
+    Object.entries(cp.CHORD_GROUPS).forEach(([grpKey, ids]) => {
+      const og = document.createElement("optgroup");
+      og.label = t("chord_cat_" + grpKey);
+      ids.forEach(id => {
+        const o = document.createElement("option");
+        o.value = id;
+        o.textContent = t("chord_" + id);
+        og.appendChild(o);
+      });
+      if (og.children.length > 0) sel.appendChild(og);
+    });
+  } else {
+    ["major", "minor", "dom7", "maj7", "min7"].forEach(id => {
+      const o = document.createElement("option");
+      o.value = id; o.textContent = t("chord_" + id);
+      sel.appendChild(o);
+    });
+  }
+  sel.value = chordTypeVal;
 }
 
 function rebuildTuningSel() {
@@ -4620,7 +5824,13 @@ function setInstrument(instr) {
   currentInstrument = instr;
   const tDict = getTuningsForInstrument();
   currentTuningId = Object.keys(tDict)[0];
-  strings = [...tDict[currentTuningId]];
+  baseStrings = [...tDict[currentTuningId]];
+  if (instr === "bass") {
+    capoFret = 0;
+    if ($("capoSel")) $("capoSel").value = "0";
+  }
+  applyEffectiveStrings();
+  if ($("capoField")) $("capoField").style.display = (instr === "bass") ? "none" : "block";
 
   if (analyser) {
     analyser.fftSize = (currentInstrument === "bass") ? 4096 : 2048;
@@ -4635,6 +5845,22 @@ function setInstrument(instr) {
   const bassBox = $("bassGrooveHintBox");
   if (bassBox) {
     bassBox.style.display = (currentInstrument === "bass") ? "block" : "none";
+  }
+
+  const isBass = (currentInstrument === "bass");
+  if ($("toggleLick")) $("toggleLick").style.display = isBass ? "none" : "inline-flex";
+  if ($("guideToggle")) $("guideToggle").classList.toggle("three-way", !isBass);
+  if ($("btnToggleRoutine")) $("btnToggleRoutine").style.display = isBass ? "none" : "inline-flex";
+  if ($("stageBodyCapsule")) $("stageBodyCapsule").style.display = isBass ? "none" : "inline-flex";
+  if ($("guitarBodyField")) $("guitarBodyField").style.display = isBass ? "none" : "block";
+  if ($("btnHandOpacity")) $("btnHandOpacity").style.display = isBass ? "none" : "inline-flex";
+  if ($("handOpacityField")) $("handOpacityField").style.display = isBass ? "none" : "block";
+  if (isBass) {
+    if (guideMode === "lick") {
+      if (typeof setGuideMode === "function") setGuideMode("scale");
+      else guideMode = "scale";
+    }
+    if (typeof toggleRoutineArena === "function") toggleRoutineArena(false);
   }
 
   rebuildTuningSel();
@@ -4966,7 +6192,814 @@ function updateThreeWayToggleVisuals(toggleEl, posIdx, btnIds) {
   });
 }
 
+// ---------- Signature Lick Library & Follow-Along Grader ----------
+function getAllSignatureLicks() {
+  const cp = globalThis.GuitarContentPack;
+  return (cp && Array.isArray(cp.SIGNATURE_LICKS)) ? cp.SIGNATURE_LICKS : [];
+}
+
+function getFilteredSignatureLicks() {
+  const all = getAllSignatureLicks();
+  if (activeLickStyle === "all") return all;
+  return all.filter(lk => lk.style === activeLickStyle);
+}
+
+function getActiveLick() {
+  const all = getAllSignatureLicks();
+  return all.find(lk => lk.id === activeLickId) || all[0] || null;
+}
+
+function getResolvedLickSteps() {
+  const lk = getActiveLick();
+  const cp = globalThis.GuitarContentPack;
+  if (!lk || !cp || !cp.resolveLickForKey) return [];
+  return cp.resolveLickForKey(lk, rootPc, strings);
+}
+
+function saveClearedLicks() {
+  try {
+    localStorage.setItem(LICK_STORAGE_KEY, JSON.stringify([...clearedLickIds]));
+  } catch (e) { }
+}
+
+function rebuildLickSelectors() {
+  const styleSel = $("lickStyleSel");
+  const lickSel = $("lickSel");
+  const cp = globalThis.GuitarContentPack;
+  const styles = (cp && cp.LICK_STYLES) ? cp.LICK_STYLES : ["all"];
+
+  if (styleSel) {
+    styleSel.textContent = "";
+    styles.forEach(st => {
+      const o = document.createElement("option");
+      o.value = st;
+      o.textContent = t("lickStyle_" + st);
+      styleSel.appendChild(o);
+    });
+    if (!styles.includes(activeLickStyle)) activeLickStyle = "all";
+    styleSel.value = activeLickStyle;
+  }
+
+  const list = getFilteredSignatureLicks();
+  if (lickSel) {
+    lickSel.textContent = "";
+    list.forEach(lk => {
+      const o = document.createElement("option");
+      o.value = lk.id;
+      const titleStr = (lk.title && (lk.title[LANG] || lk.title.en)) || lk.id;
+      o.textContent = clearedLickIds.has(lk.id) ? `✓ ${titleStr}` : titleStr;
+      lickSel.appendChild(o);
+    });
+    if (!list.some(lk => lk.id === activeLickId) && list.length > 0) {
+      activeLickId = list[0].id;
+    }
+    lickSel.value = activeLickId;
+  }
+
+  const lk = getActiveLick();
+  if (lk) {
+    if (guideMode === "lick" && SCALES[lk.scaleId]) {
+      scaleId = lk.scaleId;
+      if ($("scaleSel")) $("scaleSel").value = scaleId;
+    }
+    if ($("lickLevelBadge")) {
+      $("lickLevelBadge").textContent = `LV.${lk.level || 1} · ${(lk.style || "blues").toUpperCase()}`;
+    }
+  }
+  renderLickTracker();
+}
+
+function renderLickTracker(playingIdx = -1) {
+  const stepList = $("lickStepList");
+  const statusEl = $("lickChallengeStatus");
+  const lk = getActiveLick();
+  const steps = getResolvedLickSteps();
+
+  if (stepList) {
+    stepList.textContent = "";
+    steps.forEach((st, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      let cls = "lick-step-chip";
+      if (isLickChallengeActive) {
+        if (idx < lickChallengeStepIdx) cls += " is-done";
+        else if (idx === lickChallengeStepIdx) cls += " is-target";
+      } else if (playingIdx >= 0 && idx === playingIdx) {
+        cls += " is-playing";
+      } else if (playingIdx < 0 && idx === lickPreviewStepIdx) {
+        cls += " is-target";
+      }
+      btn.className = cls;
+      const strNum = st.s + 1;
+      btn.textContent = `${idx + 1}. ${strNum}:${st.fret}F (${NOTE[st.pc]})`;
+      btn.onclick = () => {
+        if (isAutoDemoPlaying) stopAutoDemo();
+        lickPreviewStepIdx = idx;
+        hoveredFretNote = { s: st.s, fret: st.fret, finger: st.finger, pc: st.pc, midi: st.midi };
+        playMidiNote(st.midi);
+        renderLickTracker();
+        updateFretboardLit();
+        if (isLickChallengeActive) checkLickChallengeHit(st.midi, 0);
+      };
+      stepList.appendChild(btn);
+    });
+  }
+
+  if (statusEl && lk) {
+    const isMastered = clearedLickIds.has(lk.id);
+    if (isLickChallengeActive && lickChallengeStepIdx < steps.length) {
+      const cur = steps[lickChallengeStepIdx];
+      statusEl.className = "lick-status-pill";
+      statusEl.textContent = `${t("lickStatusStep")} ${lickChallengeStepIdx + 1}/${steps.length} · ${NOTE[cur.pc]} (${cur.s + 1}현 ${cur.fret}F)`;
+    } else if (isMastered && !isLickChallengeActive) {
+      statusEl.className = "lick-status-pill is-clear";
+      statusEl.textContent = t("lickStatusClear");
+    } else {
+      statusEl.className = "lick-status-pill";
+      statusEl.textContent = t("lickStatusIdle");
+    }
+  }
+}
+
+function stopLickChallenge() {
+  if (!isLickChallengeActive) return;
+  isLickChallengeActive = false;
+  lickChallengeStepIdx = 0;
+  renderLickTracker();
+  syncHarmonyConsoleUI();
+  updateFretboardLit();
+}
+
+function startLickChallenge() {
+  if (guideMode !== "lick") setGuideMode("lick");
+  if (isAutoDemoPlaying) stopAutoDemo();
+  const steps = getResolvedLickSteps();
+  if (steps.length === 0) return;
+
+  isLickChallengeActive = true;
+  lickChallengeStepIdx = 0;
+  lickChallengeLastStepAt = 0;
+  lickPreviewStepIdx = 0;
+  hoveredFretNote = null;
+
+  syncHarmonyConsoleUI();
+  renderLickTracker();
+  updateFretboardLit();
+}
+
+function completeLickChallenge() {
+  const lk = getActiveLick();
+  isLickChallengeActive = false;
+  lickChallengeStepIdx = 0;
+  if (lk) {
+    clearedLickIds.add(lk.id);
+    saveClearedLicks();
+    rebuildLickSelectors();
+  }
+  const v = $("verdict");
+  if (v) {
+    v.textContent = t("lickStatusClear");
+    v.className = "verdict ok";
+  }
+  syncHarmonyConsoleUI();
+  renderLickTracker();
+  updateFretboardLit();
+  if (lk && typeof onRoutineEvent === "function") {
+    onRoutineEvent("lick_cleared", { lickId: lk.id });
+  }
+}
+
+function checkLickChallengeHit(midi, cents = 0) {
+  if (!isLickChallengeActive || guideMode !== "lick") return;
+  if (Math.abs(cents) > 45) return;
+  const now = performance.now();
+  if (now - lickChallengeLastStepAt < 130) return;
+
+  const steps = getResolvedLickSteps();
+  const target = steps[lickChallengeStepIdx];
+  if (!target) return;
+
+  if (pc(midi) === target.pc) {
+    lickChallengeLastStepAt = now;
+    lickChallengeStepIdx++;
+    if (lickChallengeStepIdx >= steps.length) {
+      completeLickChallenge();
+    } else {
+      lickPreviewStepIdx = lickChallengeStepIdx;
+      renderLickTracker();
+      updateFretboardLit();
+    }
+  }
+}
+
+// ---------- Guided 10-Min Daily Routine Engine ----------
+function getRoutineCourses() {
+  const cp = globalThis.GuitarContentPack;
+  return (cp && Array.isArray(cp.DAILY_ROUTINE_COURSES)) ? cp.DAILY_ROUTINE_COURSES : [];
+}
+
+function saveRoutineProgress() {
+  try {
+    localStorage.setItem(ROUTINE_STORAGE_KEY, JSON.stringify(routineProgress));
+  } catch (e) { }
+}
+
+function isRoutineStageDone(courseId, stageId) {
+  const map = routineProgress[courseId];
+  return !!(map && map[stageId]);
+}
+
+function markRoutineStageDone(courseId, stageId) {
+  if (!routineProgress[courseId]) routineProgress[courseId] = {};
+  routineProgress[courseId][stageId] = true;
+  saveRoutineProgress();
+  renderRoutineArena();
+}
+
+function ensureRoutineTimerRunning() {
+  if (routineSessionTimerId) return;
+  routineSessionTimerId = setInterval(() => {
+    routineSessionElapsedSec++;
+    const courses = getRoutineCourses();
+    const course = courses.find(c => c.id === activeRoutineCourseId) || courses[0];
+    const totalSec = (course ? course.durationMin : 10) * 60;
+    const rem = Math.max(0, totalSec - routineSessionElapsedSec);
+    const mm = String(Math.floor(rem / 60)).padStart(2, "0");
+    const ss = String(rem % 60).padStart(2, "0");
+    if ($("routineTimerTxt")) $("routineTimerTxt").textContent = `${mm}:${ss}`;
+  }, 1000);
+}
+
+function stopRoutineTimer() {
+  if (routineSessionTimerId) {
+    clearInterval(routineSessionTimerId);
+    routineSessionTimerId = null;
+  }
+}
+
+function toggleRoutineArena(forceState = null) {
+  const next = (forceState !== null) ? Boolean(forceState) : !routineDrawerOpen;
+  routineDrawerOpen = next;
+  if ($("routineArenaDock")) $("routineArenaDock").style.display = routineDrawerOpen ? "block" : "none";
+  if ($("btnToggleRoutine")) $("btnToggleRoutine").classList.toggle("is-open", routineDrawerOpen);
+  renderRoutineArena();
+}
+
+function renderRoutineArena() {
+  const courses = getRoutineCourses();
+  if (courses.length === 0) return;
+
+  const sel = $("routineCourseSel");
+  if (sel) {
+    sel.textContent = "";
+    courses.forEach(c => {
+      const o = document.createElement("option");
+      o.value = c.id;
+      o.textContent = (c.title && (c.title[LANG] || c.title.en)) || c.id;
+      sel.appendChild(o);
+    });
+    if (!courses.some(c => c.id === activeRoutineCourseId)) activeRoutineCourseId = courses[0].id;
+    sel.value = activeRoutineCourseId;
+  }
+
+  const course = courses.find(c => c.id === activeRoutineCourseId) || courses[0];
+  const stages = course.stages || [];
+  let doneCount = 0;
+  stages.forEach(st => { if (isRoutineStageDone(course.id, st.id)) doneCount++; });
+
+  if ($("routineProgressBadge")) $("routineProgressBadge").textContent = `${doneCount}/${stages.length}`;
+  if ($("routineSummaryTxt")) $("routineSummaryTxt").textContent = `${doneCount} / ${stages.length}`;
+
+  if ($("routineTimerTxt") && !routineSessionTimerId) {
+    const mm = String(course.durationMin || 10).padStart(2, "0");
+    $("routineTimerTxt").textContent = `${mm}:00`;
+  }
+
+  const collapseForRhythm = (appMode === "rhythm" && activeRoutineStageIdx !== null);
+  const gridEl = $("routineStageGrid");
+  const miniEl = $("routineMiniBanner");
+  if (gridEl) gridEl.style.display = collapseForRhythm ? "none" : "grid";
+  if (miniEl) {
+    if (collapseForRhythm && stages[activeRoutineStageIdx]) {
+      const st = stages[activeRoutineStageIdx];
+      miniEl.style.display = "flex";
+      if ($("routineMiniBadge")) $("routineMiniBadge").textContent = `${t("routineActiveBannerPrefix")} · ${st.badge}`;
+      if ($("routineMiniTitle")) $("routineMiniTitle").textContent = (st.title && (st.title[LANG] || st.title.en)) || st.id;
+      if ($("routineMiniDesc")) $("routineMiniDesc").textContent = (st.desc && (st.desc[LANG] || st.desc.en)) || "";
+    } else {
+      miniEl.style.display = "none";
+    }
+  }
+
+  if (!gridEl) return;
+  gridEl.textContent = "";
+  stages.forEach((st, idx) => {
+    const isDone = isRoutineStageDone(course.id, st.id);
+    const isActive = (activeRoutineStageIdx === idx);
+    const card = document.createElement("div");
+    card.className = "routine-stage-card" + (isDone ? " is-done" : "") + (isActive ? " is-active" : "");
+
+    const top = document.createElement("div");
+    top.className = "routine-stage-top";
+    const stepNum = document.createElement("span");
+    stepNum.className = "routine-stage-badge";
+    stepNum.textContent = `${idx + 1}. ${st.badge}`;
+    top.appendChild(stepNum);
+    if (isDone) {
+      const okTag = document.createElement("span");
+      okTag.className = "routine-stage-badge";
+      okTag.textContent = "✓";
+      top.appendChild(okTag);
+    }
+
+    const titleEl = document.createElement("div");
+    titleEl.className = "routine-stage-title";
+    titleEl.textContent = (st.title && (st.title[LANG] || st.title.en)) || st.id;
+
+    const descEl = document.createElement("div");
+    descEl.className = "routine-stage-desc";
+    descEl.textContent = (st.desc && (st.desc[LANG] || st.desc.en)) || "";
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "routine-stage-btn";
+    btn.textContent = isDone ? t("btnRoutineReplayStage") : t("btnRoutineStartStage");
+    btn.onclick = () => startRoutineStage(course.id, idx);
+
+    card.appendChild(top);
+    card.appendChild(titleEl);
+    card.appendChild(descEl);
+    card.appendChild(btn);
+    gridEl.appendChild(card);
+  });
+}
+
+function startRoutineStage(courseId, stageIdx) {
+  const courses = getRoutineCourses();
+  const course = courses.find(c => c.id === courseId) || courses[0];
+  if (!course || !course.stages[stageIdx]) return;
+  const st = course.stages[stageIdx];
+
+  activeRoutineCourseId = course.id;
+  activeRoutineStageIdx = stageIdx;
+  routineStageSolves = 0;
+  ensureRoutineTimerRunning();
+
+  if (st.type === "rhythm") {
+    setGuideMode("scale");
+    if (st.scaleId && SCALES[st.scaleId]) {
+      scaleId = st.scaleId;
+      if ($("scaleSel")) $("scaleSel").value = scaleId;
+    }
+    if (st.box) {
+      rhythmBoxId = st.box === "diag" ? "box1" : st.box;
+      if ($("rhythmBoxSel")) $("rhythmBoxSel").value = rhythmBoxId;
+      practiceBoxId = st.box;
+    }
+    rhythmDrillId = st.drill || "run";
+    if ($("rhythmDrillSel")) $("rhythmDrillSel").value = rhythmDrillId;
+    if (st.subdiv) {
+      rhythmSubdivId = st.subdiv;
+      if ($("rhythmSubdivSel")) $("rhythmSubdivSel").value = rhythmSubdivId;
+    }
+    if (st.bpm) {
+      rhythmBpm = st.bpm;
+      if ($("rhythmBpm")) $("rhythmBpm").value = rhythmBpm;
+      if ($("rhythmBpmVal")) $("rhythmBpmVal").textContent = rhythmBpm;
+    }
+    if (st.len) {
+      rhythmNoteCount = st.len;
+      if ($("rhythmLenSel")) $("rhythmLenSel").value = String(rhythmNoteCount);
+    }
+    setAppMode("rhythm");
+  } else if (st.type === "quiz") {
+    setAppMode("quiz");
+    setGuideMode(st.guide || "scale");
+    if (st.scaleId && SCALES[st.scaleId]) {
+      scaleId = st.scaleId;
+      if ($("scaleSel")) $("scaleSel").value = scaleId;
+    }
+    newQuiz();
+    drawFB();
+  } else if (st.type === "lick") {
+    setAppMode("practice");
+    activeLickStyle = "all";
+    activeLickId = st.lickId;
+    setGuideMode("lick");
+    rebuildLickSelectors();
+    drawFB();
+  } else if (st.type === "chord_demo") {
+    setAppMode("practice");
+    chordTypeVal = st.chordType || "major";
+    if ($("chordTypeSel")) $("chordTypeSel").value = chordTypeVal;
+    setGuideMode("chord");
+    rebuildVoicingSel();
+    if (typeof st.voicingIdx === "number" && currentVoicingsList[st.voicingIdx]) {
+      currentVoicingIdx = st.voicingIdx;
+      currentVoicing = currentVoicingsList[currentVoicingIdx];
+      voicingMode = true;
+      if ($("voicingSel")) $("voicingSel").value = String(currentVoicingIdx);
+      rebuildVoicingQuickChips();
+      drawFB();
+    }
+    startAutoDemo();
+  }
+  renderRoutineArena();
+}
+
+function onRoutineEvent(eventType, payload = {}) {
+  const courses = getRoutineCourses();
+  const course = courses.find(c => c.id === activeRoutineCourseId);
+  if (!course || activeRoutineStageIdx === null) {
+    if (eventType === "lick_cleared" && payload.lickId) {
+      courses.forEach(c => {
+        const m = (c.stages || []).find(s => s.type === "lick" && s.lickId === payload.lickId);
+        if (m) markRoutineStageDone(c.id, m.id);
+      });
+    }
+    return;
+  }
+  const st = course.stages[activeRoutineStageIdx];
+  if (!st) return;
+
+  if (eventType === "rhythm_finished" && st.type === "rhythm") {
+    if ((payload.accPct || 0) >= 55) {
+      markRoutineStageDone(course.id, st.id);
+    }
+  } else if (eventType === "quiz_solved" && st.type === "quiz") {
+    routineStageSolves++;
+    if (routineStageSolves >= (st.targetSolves || 5)) {
+      markRoutineStageDone(course.id, st.id);
+    }
+  } else if (eventType === "lick_cleared" && st.type === "lick") {
+    if (!st.lickId || st.lickId === payload.lickId) {
+      markRoutineStageDone(course.id, st.id);
+    }
+  } else if (eventType === "chord_demo" && st.type === "chord_demo") {
+    markRoutineStageDone(course.id, st.id);
+  }
+}
+
+function setGuideMode(nextMode) {
+  const valid = (currentInstrument === "bass") ? ["scale", "chord"] : ["scale", "chord", "lick"];
+  const resolved = valid.includes(nextMode) ? nextMode : "scale";
+  if (isAutoDemoPlaying) stopAutoDemo();
+  if (resolved !== "lick" && isLickChallengeActive) stopLickChallenge();
+  selectedTheoryPc = null;
+  hoveredFretNote = null;
+  guideMode = resolved;
+
+  const guideT = $("guideToggle");
+  const idx = guideMode === "scale" ? 0 : (guideMode === "chord" ? 1 : 2);
+  updateThreeWayToggleVisuals(guideT, idx, ["toggleScale", "toggleChord", "toggleLick"]);
+
+  if (guideMode === "lick") {
+    rebuildLickSelectors();
+  }
+  rebuildVoicingSel();
+  syncHarmonyConsoleUI();
+  drawFB();
+  if (running && quizMode) newQuiz();
+}
+
+function syncHarmonyConsoleUI() {
+  const isChord = (guideMode === "chord");
+  const isLick = (guideMode === "lick" && currentInstrument !== "bass");
+  const isScale = !isChord && !isLick;
+  const isRhythm = (appMode === "rhythm");
+  const shell = $("harmonyConsoleShell");
+  if (shell) {
+    shell.classList.toggle("is-chord-mode", isChord);
+    shell.classList.toggle("is-lick-mode", isLick);
+  }
+
+  const scaleField = $("scaleField");
+  if (scaleField) scaleField.style.display = isScale ? "inline-flex" : "none";
+  const btnCof = $("btnCircleOfFifths");
+  if (btnCof) btnCof.style.display = isScale ? "inline-flex" : "none";
+
+  const chordTypeField = $("chordTypeField");
+  if (chordTypeField) chordTypeField.style.display = isChord ? "inline-flex" : "none";
+  const voicingField = $("voicingField");
+  if (voicingField) voicingField.style.display = isChord ? "inline-flex" : "none";
+
+  const lickStyleField = $("lickStyleField");
+  if (lickStyleField) lickStyleField.style.display = (isLick && !isRhythm) ? "inline-flex" : "none";
+  const lickSelectField = $("lickSelectField");
+  if (lickSelectField) lickSelectField.style.display = (isLick && !isRhythm) ? "inline-flex" : "none";
+  const lickTempoField = $("lickTempoField");
+  if (lickTempoField) lickTempoField.style.display = (isLick && !isRhythm) ? "inline-flex" : "none";
+
+  // Inline Scale Position pills in primary row; Chord/Lick sub-row below
+  const posDivider = $("hcPosDivider");
+  if (posDivider) posDivider.style.display = (isScale && !isRhythm) ? "inline-block" : "none";
+  const pBoxBar = $("practiceBoxBar");
+  if (pBoxBar) pBoxBar.style.display = (isScale && !isRhythm) ? "inline-flex" : "none";
+
+  const subRow = $("hcSubRow");
+  if (subRow) subRow.style.display = ((isChord || isLick) && !isRhythm) ? "flex" : "none";
+  const vQuickBar = $("voicingQuickBar");
+  if (vQuickBar) vQuickBar.style.display = (isChord && !isRhythm) ? "inline-flex" : "none";
+  const lickTrackerBar = $("lickTrackerBar");
+  if (lickTrackerBar) lickTrackerBar.style.display = (isLick && !isRhythm) ? "flex" : "none";
+
+  const btnChallenge = $("btnLickChallenge");
+  if (btnChallenge) {
+    btnChallenge.style.display = (isLick && !isRhythm) ? "inline-flex" : "none";
+    btnChallenge.classList.toggle("is-challenging", isLickChallengeActive);
+    if ($("lickChallengeIcon")) $("lickChallengeIcon").textContent = isLickChallengeActive ? "■" : "●";
+    if ($("lickChallengeTxt")) $("lickChallengeTxt").textContent = t(isLickChallengeActive ? "btnLickChallengeStop" : "btnLickChallenge");
+  }
+
+  const legendTone = $("legendToneTxt");
+  if (legendTone) legendTone.textContent = t(isChord ? "legendChordTone" : "legendTone");
+
+  document.querySelectorAll(".hc-pos-chip[data-pbox]").forEach(btn => {
+    btn.classList.toggle("active", btn.getAttribute("data-pbox") === practiceBoxId);
+  });
+
+  const btnDemo = $("btnAutoDemo");
+  const demoIcon = $("autoDemoIcon");
+  const demoTxt = $("autoDemoTxt");
+  if (btnDemo) btnDemo.classList.toggle("is-playing", isAutoDemoPlaying);
+  if (demoIcon) demoIcon.textContent = isAutoDemoPlaying ? "■" : "▶";
+  if (demoTxt) {
+    demoTxt.textContent = isAutoDemoPlaying
+      ? t("btnAutoDemoStop")
+      : t(isChord ? "btnAutoDemoChord" : (isLick ? "btnAutoDemoLick" : "btnAutoDemoScale"));
+  }
+
+  const btnCoachHud = $("btnToggleCoachHud");
+  const coachHudTxt = $("coachHudTxt");
+  if (btnCoachHud) {
+    btnCoachHud.classList.toggle("is-detailed", coachHudMode === "detailed");
+    btnCoachHud.classList.toggle("is-off", coachHudMode === "off");
+  }
+  if (coachHudTxt) {
+    const key = coachHudMode === "detailed" ? "coachHudDetail" : (coachHudMode === "off" ? "coachHudOff" : "coachHudClean");
+    coachHudTxt.textContent = t(key);
+  }
+}
+
+function setPracticeBox(boxId) {
+  if (isAutoDemoPlaying) stopAutoDemo();
+  practiceBoxId = boxId || "box1";
+  selectedTheoryPc = null;
+  hoveredFretNote = null;
+  syncHarmonyConsoleUI();
+  drawFB();
+}
+
+function rebuildVoicingQuickChips() {
+  const listEl = $("voicingQuickList");
+  if (!listEl) return;
+  listEl.textContent = "";
+
+  const makeChip = (label, isActive, onClick) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "hc-pos-chip" + (isActive ? " active" : "");
+    btn.textContent = label;
+    btn.onclick = onClick;
+    listEl.appendChild(btn);
+  };
+
+  makeChip(t("optAllChordTones"), !voicingMode, () => {
+    if (isAutoDemoPlaying) stopAutoDemo();
+    selectedTheoryPc = null;
+    voicingMode = false;
+    currentVoicing = null;
+    if ($("voicingSel")) $("voicingSel").value = "all";
+    rebuildVoicingQuickChips();
+    drawFB();
+  });
+
+  if (currentInstrument === "bass") return;
+
+  currentVoicingsList.forEach((v, idx) => {
+    const posFrets = (v.frets || []).filter(f => f !== null && f > 0);
+    const minPosF = posFrets.length > 0 ? Math.min(...posFrets) : 0;
+    const hasOpen = (v.frets || []).some(f => f === 0);
+    const fretBadge = (hasOpen && minPosF <= 3) ? "Open" : `${minPosF}F`;
+    const shortName = v.name.replace("CAGED - ", "");
+    makeChip(`${shortName} (${fretBadge})`, voicingMode && currentVoicingIdx === idx, () => {
+      if (isAutoDemoPlaying) stopAutoDemo();
+      selectedTheoryPc = null;
+      currentVoicingIdx = idx;
+      currentVoicing = currentVoicingsList[idx];
+      voicingMode = true;
+      if ($("voicingSel")) $("voicingSel").value = String(idx);
+      rebuildVoicingQuickChips();
+      drawFB();
+    });
+  });
+}
+
+function stopAutoDemo(keepHud = false) {
+  autoDemoTimers.forEach(id => clearTimeout(id));
+  autoDemoTimers = [];
+  if (!isAutoDemoPlaying) return;
+  isAutoDemoPlaying = false;
+  hoveredFretNote = null;
+  litPcs = [];
+  if (!keepHud && !running) {
+    if ($("bigNote")) $("bigNote").textContent = "––";
+    if ($("degTxt")) $("degTxt").textContent = "";
+    if ($("hz")) $("hz").textContent = "";
+    if ($("needle")) $("needle").style.left = "50%";
+    updateHudArcGauge(0, true);
+    const v = $("verdict");
+    if (v) {
+      v.textContent = t("verdictIdle");
+      v.className = "verdict idle";
+    }
+    if ($("prompt")) {
+      $("prompt").textContent = (guideMode === "chord") ? t("promptChordHover") : t("promptPlay");
+    }
+  }
+  syncHarmonyConsoleUI();
+  updateFretboardLit();
+}
+
+function startAutoDemo() {
+  stopAutoDemo();
+  if (appMode === "rhythm" && isRhythmPlaying) stopRhythmGame();
+
+  const numStrings = strings.length;
+  const fretsMax = (typeof fretboardGeom !== "undefined" && fretboardGeom && fretboardGeom.frets) ? fretboardGeom.frets : 15;
+
+  if (guideMode === "lick" && currentInstrument !== "bass") {
+    if (isLickChallengeActive) stopLickChallenge();
+    const lSteps = getResolvedLickSteps();
+    if (lSteps.length === 0) return;
+
+    isAutoDemoPlaying = true;
+    lickPreviewStepIdx = 0;
+    syncHarmonyConsoleUI();
+
+    const msPerBeat = 60000 / Math.max(50, lickBpm || 84);
+    let elapsedMs = 0;
+    lSteps.forEach((st, idx) => {
+      const tid = setTimeout(() => {
+        if (!isAutoDemoPlaying) return;
+        playMidiNote(st.midi);
+        lickPreviewStepIdx = idx;
+        hoveredFretNote = { s: st.s, fret: st.fret, finger: st.finger, pc: st.pc, midi: st.midi };
+        litPcs = [st.pc];
+        if ($("bigNote")) $("bigNote").textContent = NOTE[st.pc];
+        if ($("degTxt")) $("degTxt").textContent = t("degPrefix") + (DEG[pc(st.midi - rootPc)] || "");
+        if ($("hz")) $("hz").textContent = `${Math.round(midiToFreq(st.midi))}Hz`;
+        updateHudArcGauge(0, false);
+        const v = $("verdict");
+        if (v) { v.textContent = t("verdictInScale"); v.className = "verdict ok"; }
+        renderLickTracker(idx);
+        updateFretboardLit();
+      }, elapsedMs);
+      autoDemoTimers.push(tid);
+      elapsedMs += Math.round((st.beats || 0.5) * msPerBeat);
+    });
+
+    const endTid = setTimeout(() => {
+      stopAutoDemo();
+      renderLickTracker(-1);
+    }, elapsedMs + 420);
+    autoDemoTimers.push(endTid);
+    return;
+  }
+
+  if (guideMode === "chord") {
+    if (typeof onRoutineEvent === "function") onRoutineEvent("chord_demo", { chordTypeVal, currentVoicingIdx });
+    // Strum active chord voicing (or select first CAGED voicing on guitar if on "all")
+    let fretsToPlay = [];
+    if (currentInstrument !== "bass") {
+      if (!voicingMode && currentVoicingsList.length > 0) {
+        currentVoicingIdx = 0;
+        currentVoicing = currentVoicingsList[0];
+        voicingMode = true;
+        if ($("voicingSel")) $("voicingSel").value = "0";
+        rebuildVoicingQuickChips();
+        drawFB();
+      }
+      if (currentVoicing && currentVoicing.frets) {
+        for (let s = numStrings - 1; s >= 0; s--) {
+          const f = currentVoicing.frets[s];
+          if (f === null || f === undefined || f < 0) continue;
+          const midi = strings[s] + f;
+          const finger = (currentVoicing.fingers && currentVoicing.fingers[s]) ? currentVoicing.fingers[s] : getRecommendedFinger(s, f);
+          fretsToPlay.push({ s, fret: f, midi, pc: pc(midi), finger });
+        }
+      }
+    }
+    if (fretsToPlay.length === 0) {
+      const chordPcsNow = getChordPcs(rootPc, chordTypeVal);
+      for (let s = numStrings - 1; s >= 0; s--) {
+        for (let f = 0; f <= 7; f++) {
+          const midi = strings[s] + f;
+          if (chordPcsNow.includes(pc(midi))) {
+            fretsToPlay.push({ s, fret: f, midi, pc: pc(midi), finger: getRecommendedFinger(s, f) });
+            break;
+          }
+        }
+      }
+    }
+    if (fretsToPlay.length === 0) return;
+
+    isAutoDemoPlaying = true;
+    syncHarmonyConsoleUI();
+
+    const strumStepMs = 68;
+    fretsToPlay.forEach((nt, idx) => {
+      const tid = setTimeout(() => {
+        if (!isAutoDemoPlaying) return;
+        playMidiNote(nt.midi);
+        litPcs = fretsToPlay.slice(0, idx + 1).map(x => x.pc);
+        if ($("bigNote")) $("bigNote").textContent = NOTE[rootPc];
+        if ($("degTxt")) $("degTxt").textContent = t("chord_" + chordTypeVal);
+        if ($("hz")) $("hz").textContent = `${Math.round(midiToFreq(nt.midi))}Hz`;
+        updateHudArcGauge(0, false);
+        const v = $("verdict");
+        if (v) { v.textContent = t("verdictInChord"); v.className = "verdict ok"; }
+        updateFretboardLit();
+      }, idx * strumStepMs);
+      autoDemoTimers.push(tid);
+    });
+
+    const arpBase = fretsToPlay.length * strumStepMs + 480;
+    fretsToPlay.forEach((nt, idx) => {
+      const tid = setTimeout(() => {
+        if (!isAutoDemoPlaying) return;
+        playMidiNote(nt.midi);
+        hoveredFretNote = nt;
+        litPcs = [nt.pc];
+        if ($("bigNote")) $("bigNote").textContent = NOTE[nt.pc];
+        if ($("degTxt")) $("degTxt").textContent = t("degPrefix") + (DEG[pc(nt.midi - rootPc)] || "");
+        if ($("hz")) $("hz").textContent = `${Math.round(midiToFreq(nt.midi))}Hz`;
+        updateFretboardLit();
+      }, arpBase + idx * 170);
+      autoDemoTimers.push(tid);
+    });
+
+    const endTid = setTimeout(() => {
+      stopAutoDemo();
+    }, arpBase + fretsToPlay.length * 170 + 520);
+    autoDemoTimers.push(endTid);
+    return;
+  }
+
+  // Scale Mode Auto-Demo: Play ascending + descending scale notes in the active box with 3D hand animation!
+  const ascNotes = [];
+  const seenMidis = new Set();
+  for (let s = numStrings - 1; s >= 0; s--) {
+    for (let f = 0; f <= Math.min(fretsMax, 15); f++) {
+      if (practiceBoxId !== "all" && !isFretInPracticeBox(s, f, practiceBoxId)) continue;
+      const midi = strings[s] + f;
+      if (!inScale(midi)) continue;
+      if (seenMidis.has(midi)) continue;
+      seenMidis.add(midi);
+      const finger = getRecommendedFinger(s, f, practiceBoxId === "all" ? "box1" : (practiceBoxId === "diag" ? "box1" : practiceBoxId));
+      ascNotes.push({ s, fret: f, midi, pc: pc(midi), finger });
+    }
+  }
+  ascNotes.sort((a, b) => a.midi - b.midi);
+  if (ascNotes.length === 0) return;
+
+  const descNotes = ascNotes.length > 2 ? ascNotes.slice(0, -1).reverse() : [];
+  const fullSeq = [...ascNotes, ...descNotes];
+
+  isAutoDemoPlaying = true;
+  syncHarmonyConsoleUI();
+
+  const noteStepMs = 235;
+  fullSeq.forEach((nt, idx) => {
+    const tid = setTimeout(() => {
+      if (!isAutoDemoPlaying) return;
+      playMidiNote(nt.midi);
+      hoveredFretNote = nt;
+      litPcs = [nt.pc];
+      if ($("bigNote")) $("bigNote").textContent = NOTE[nt.pc];
+      if ($("degTxt")) $("degTxt").textContent = t("degPrefix") + (DEG[pc(nt.midi - rootPc)] || "");
+      if ($("hz")) $("hz").textContent = `${Math.round(midiToFreq(nt.midi))}Hz`;
+      updateHudArcGauge(0, false);
+      const v = $("verdict");
+      if (v) { v.textContent = t("verdictInScale"); v.className = "verdict ok"; }
+      updateFretboardLit();
+    }, idx * noteStepMs);
+    autoDemoTimers.push(tid);
+  });
+
+  const doneTid = setTimeout(() => {
+    stopAutoDemo();
+  }, fullSeq.length * noteStepMs + 360);
+  autoDemoTimers.push(doneTid);
+}
+
+function toggleAutoDemo() {
+  if (isAutoDemoPlaying) stopAutoDemo();
+  else startAutoDemo();
+}
+
 function setAppMode(nextMode) {
+  if (isAutoDemoPlaying) stopAutoDemo();
   appMode = nextMode;
   quizMode = (appMode === "quiz");
   const modeT = $("modeToggle");
@@ -4983,7 +7016,9 @@ function setAppMode(nextMode) {
     stopRhythmGame();
   }
 
+  syncHarmonyConsoleUI();
   refreshDynamic();
+  if (typeof renderRoutineArena === "function") renderRoutineArena();
   drawFB();
   if (appMode === "rhythm") {
     drawRhythmHighway(0);
@@ -5027,23 +7062,17 @@ function initSlideToggles() {
 
   const guideT = $("guideToggle");
   if (guideT) {
-    updateToggleVisuals(guideT, guideMode === "chord", "toggleScale", "toggleChord");
-    guideT.onclick = () => {
-      selectedTheoryPc = null;
-      guideMode = (guideMode === "scale") ? "chord" : "scale";
-      updateToggleVisuals(guideT, guideMode === "chord", "toggleScale", "toggleChord");
-
-      const scaleField = $("scaleField");
-      if (scaleField) scaleField.style.display = (guideMode === "chord") ? "none" : "block";
-      const chordTypeField = $("chordTypeField");
-      if (chordTypeField) chordTypeField.style.display = (guideMode === "chord") ? "block" : "none";
-      const voicingField = $("voicingField");
-      if (voicingField) voicingField.style.display = (guideMode === "chord") ? "block" : "none";
-
-      refreshDynamic();
-      rebuildVoicingSel();
-      drawFB();
-      if (running && quizMode) newQuiz();
+    const gIdx = guideMode === "scale" ? 0 : (guideMode === "chord" ? 1 : 2);
+    updateThreeWayToggleVisuals(guideT, gIdx, ["toggleScale", "toggleChord", "toggleLick"]);
+    guideT.onclick = (e) => {
+      const btn = e && e.target ? e.target.closest(".chip-btn") : null;
+      if (btn && btn.id === "toggleScale") setGuideMode("scale");
+      else if (btn && btn.id === "toggleChord") setGuideMode("chord");
+      else if (btn && btn.id === "toggleLick") setGuideMode("lick");
+      else {
+        const nxt = guideMode === "scale" ? "chord" : (guideMode === "chord" && currentInstrument !== "bass" ? "lick" : "scale");
+        setGuideMode(nxt);
+      }
     };
   }
 
@@ -5076,13 +7105,30 @@ function initSlideToggles() {
   }
 }
 
+function switchDrawerTab(tabId) {
+  const valid = ["tuner", "jam", "record", "settings"];
+  activeDrawerTab = valid.includes(tabId) ? tabId : "settings";
+  document.querySelectorAll(".drawer-tab-btn[data-dtab]").forEach(btn => {
+    btn.classList.toggle("active", btn.getAttribute("data-dtab") === activeDrawerTab);
+  });
+  document.querySelectorAll(".drawer-tab-pane[data-pane]").forEach(pane => {
+    const isMatch = pane.getAttribute("data-pane") === activeDrawerTab;
+    pane.classList.toggle("active", isMatch);
+    pane.style.display = isMatch ? "block" : "none";
+  });
+  if (activeDrawerTab === "tuner" && typeof drawPitchCanvas === "function") {
+    drawPitchCanvas();
+  }
+}
+
 function initAccordions() {
   const btnToggleSettings = $("btnToggleSettings");
   const sideDrawer = $("sideDrawer");
   const sideDrawerBackdrop = $("sideDrawerBackdrop");
   const btnCloseDrawer = $("btnCloseDrawer");
 
-  const openDrawer = () => {
+  const openDrawer = (tabOverride = null) => {
+    if (tabOverride) switchDrawerTab(tabOverride);
     if (sideDrawer) sideDrawer.classList.add("open");
     if (sideDrawerBackdrop) sideDrawerBackdrop.classList.add("open");
   };
@@ -5105,53 +7151,30 @@ function initAccordions() {
   if (btnCloseDrawer) btnCloseDrawer.onclick = closeDrawer;
   if (sideDrawerBackdrop) sideDrawerBackdrop.onclick = closeDrawer;
 
-  const headers = document.querySelectorAll(".accordion-header");
-  headers.forEach(header => {
-    header.onclick = () => {
-      const item = header.closest(".accordion-item");
-      if (item) {
-        item.classList.toggle("expanded");
-      }
-    };
+  document.querySelectorAll(".drawer-tab-btn[data-dtab]").forEach(btn => {
+    btn.onclick = () => switchDrawerTab(btn.getAttribute("data-dtab"));
   });
+  switchDrawerTab(activeDrawerTab);
 }
 
 function getChordPcs(rootPc, chordTypeVal) {
-  const chordIntervalsMap = {
+  const cp = globalThis.GuitarContentPack;
+  const map = (cp && cp.CHORD_INTERVALS) ? cp.CHORD_INTERVALS : {
     major: [0, 4, 7],
     minor: [0, 3, 7],
     dom7: [0, 4, 7, 10],
     maj7: [0, 4, 7, 11],
     min7: [0, 3, 7, 10]
   };
-  const intervals = chordIntervalsMap[chordTypeVal] || chordIntervalsMap.major;
+  const intervals = map[chordTypeVal] || map.major;
   return intervals.map(i => pc(rootPc + i));
 }
 
 function getChordVoicings(rootPc, chordTypeVal) {
-  const voicingsMap = {
+  const cp = globalThis.GuitarContentPack;
+  const voicingsMap = (cp && cp.CHORD_VOICINGS) ? cp.CHORD_VOICINGS : {
     major: [
-      { name: "CAGED - E Shape", baseRoot: 4, frets: [0, 0, 1, 2, 2, 0], openFingers: [0, 0, 1, 3, 2, 0], barreFingers: [1, 1, 2, 4, 3, 1] },
-      { name: "CAGED - A Shape", baseRoot: 9, frets: [0, 2, 2, 2, 0, null], openFingers: [0, 3, 2, 1, 0, null], barreFingers: [1, 4, 3, 2, 1, null] },
-      { name: "CAGED - C Shape", baseRoot: 0, frets: [0, 1, 0, 2, 3, null], openFingers: [0, 1, 0, 2, 3, null], barreFingers: [1, 2, 1, 3, 4, null] },
-      { name: "CAGED - D Shape", baseRoot: 2, frets: [2, 3, 2, 0, null, null], openFingers: [2, 3, 1, 0, null, null], barreFingers: [3, 4, 2, 1, null, null] }
-    ],
-    minor: [
-      { name: "E Minor Shape", baseRoot: 4, frets: [0, 0, 0, 2, 2, 0], openFingers: [0, 0, 0, 3, 2, 0], barreFingers: [1, 1, 1, 4, 3, 1] },
-      { name: "A Minor Shape", baseRoot: 9, frets: [0, 1, 2, 2, 0, null], openFingers: [0, 1, 3, 2, 0, null], barreFingers: [1, 2, 4, 3, 1, null] },
-      { name: "D Minor Shape", baseRoot: 2, frets: [1, 3, 2, 0, null, null], openFingers: [1, 3, 2, 0, null, null], barreFingers: [2, 4, 3, 1, null, null] }
-    ],
-    dom7: [
-      { name: "E7 Shape", baseRoot: 4, frets: [0, 3, 1, 0, 2, 0], openFingers: [0, 4, 1, 0, 2, 0], barreFingers: [1, 4, 2, 1, 3, 1] },
-      { name: "A7 Shape", baseRoot: 9, frets: [0, 2, 0, 2, 0, null], openFingers: [0, 3, 0, 2, 0, null], barreFingers: [1, 4, 1, 3, 1, null] }
-    ],
-    maj7: [
-      { name: "EMaj7 Shape", baseRoot: 4, frets: [0, 0, 1, 1, 2, 0], openFingers: [0, 0, 2, 1, 3, 0], barreFingers: [1, 1, 3, 2, 4, 1] },
-      { name: "AMaj7 Shape", baseRoot: 9, frets: [0, 2, 1, 2, 0, null], openFingers: [0, 3, 1, 2, 0, null], barreFingers: [1, 4, 2, 3, 1, null] }
-    ],
-    min7: [
-      { name: "Em7 Shape", baseRoot: 4, frets: [0, 3, 0, 0, 2, 0], openFingers: [0, 4, 0, 0, 2, 0], barreFingers: [1, 4, 1, 1, 3, 1] },
-      { name: "Am7 Shape", baseRoot: 9, frets: [0, 1, 0, 2, 0, null], openFingers: [0, 1, 0, 2, 0, null], barreFingers: [1, 2, 1, 3, 1, null] }
+      { name: "CAGED - E Shape", baseRoot: 4, frets: [0, 0, 1, 2, 2, 0], openFingers: [0, 0, 1, 3, 2, 0], barreFingers: [1, 1, 2, 4, 3, 1] }
     ]
   };
 
@@ -5165,7 +7188,7 @@ function getChordVoicings(rootPc, chordTypeVal) {
     if (validF.length > 0) {
       const maxF = Math.max(...validF);
       const minF = Math.min(...validF);
-      if (maxF > 14) {
+      if (maxF > 14 && minF >= 12) {
         shiftedFrets = shiftedFrets.map(f => (f !== null ? f - 12 : null));
       } else if (minF < 0) {
         shiftedFrets = shiftedFrets.map(f => (f !== null ? f + 12 : null));
@@ -5185,7 +7208,7 @@ function rebuildVoicingSel() {
 
   const allOpt = document.createElement("option");
   allOpt.value = "all";
-  allOpt.textContent = `⭐ ${t("optAllChordTones")}`;
+  allOpt.textContent = t("optAllChordTones");
   sel.appendChild(allOpt);
 
   if (currentInstrument === "bass") {
@@ -5212,6 +7235,7 @@ function rebuildVoicingSel() {
     voicingMode = false;
     currentVoicing = null;
   }
+  rebuildVoicingQuickChips();
 }
 
 function updateVoicingGuide() {
@@ -5314,6 +7338,44 @@ function buildRhythmCandidatePool() {
     if (vPool.length > 0) return vPool;
   }
 
+  if (rhythmDrillId === "spider") {
+    const startF = Math.max(1, getFretBoxRange(rhythmBoxId)[0]);
+    const endF = Math.min(24, startF + 3);
+    const spiderWalk = [];
+    for (let s = numStrings - 1; s >= 0; s--) {
+      for (let f = startF; f <= endF; f++) {
+        const midi = strings[s] + f;
+        const notePc = pc(midi);
+        spiderWalk.push({
+          s, fret: f, midi, pc: notePc, deg: DEG[pc(midi - rootPc)],
+          finger: Math.min(4, Math.max(1, f - startF + 1)),
+          isRoot: notePc === rootPc,
+          isChordTone: chordPcs.includes(notePc)
+        });
+      }
+    }
+    return spiderWalk;
+  }
+
+  if (rhythmDrillId === "diagonal") {
+    const diagPool = [];
+    for (let s = numStrings - 1; s >= 0; s--) {
+      for (let f = 0; f <= 15; f++) {
+        if (!isFretInPracticeBox(s, f, "diag")) continue;
+        const midi = strings[s] + f;
+        if (!inScale(midi)) continue;
+        const notePc = pc(midi);
+        diagPool.push({
+          s, fret: f, midi, pc: notePc, deg: DEG[pc(midi - rootPc)],
+          finger: getRecommendedFinger(s, f, "box1"),
+          isRoot: notePc === rootPc,
+          isChordTone: chordPcs.includes(notePc)
+        });
+      }
+    }
+    if (diagPool.length >= 4) return diagPool;
+  }
+
   // 2. Build pool inside the selected Fret Box [minF, maxF] from lowest string (6th/4th) to highest string (1st)
   let [minF, maxF] = getFretBoxRange(rhythmBoxId);
   const collectInRange = (lo, hi) => {
@@ -5350,8 +7412,8 @@ function generateRhythmChart() {
   const chosenNotes = [];
   const N = pool.length;
 
-  if (rhythmDrillId === "run") {
-    // Ascending & Descending Scale/Voicing Walk
+  if (rhythmDrillId === "run" || rhythmDrillId === "spider" || rhythmDrillId === "diagonal") {
+    // Ascending & Descending Walk (Scale / Spider 1-2-3-4 / Diagonal Highway)
     let idx = 0;
     let dir = 1;
     for (let i = 0; i < rhythmNoteCount; i++) {
@@ -6423,12 +8485,111 @@ function finishRhythmGame() {
   if ($("rhythmResultBox")) {
     $("rhythmResultBox").style.display = "flex";
   }
+  if (typeof onRoutineEvent === "function") {
+    onRoutineEvent("rhythm_finished", { accPct, drill: rhythmDrillId, scaleId, bpm: rhythmBpm });
+  }
 }
 
 function bindEvents() {
-  document.querySelectorAll(".neck-theme-btn").forEach(btn => {
+  document.querySelectorAll(".neck-theme-btn[data-wood], .stage-wood-btn[data-wood]").forEach(btn => {
     btn.onclick = () => setNeckWood(btn.getAttribute("data-wood"));
   });
+  document.querySelectorAll(".stage-body-btn[data-gbody], .guitar-body-btn[data-gbody]").forEach(btn => {
+    btn.onclick = () => setGuitarBody(btn.getAttribute("data-gbody"));
+  });
+  document.querySelectorAll(".hc-pos-chip[data-pbox]").forEach(btn => {
+    btn.onclick = () => setPracticeBox(btn.getAttribute("data-pbox"));
+  });
+  if ($("btnAutoDemo")) {
+    $("btnAutoDemo").onclick = toggleAutoDemo;
+  }
+  if ($("btnHandOpacity")) {
+    $("btnHandOpacity").onclick = cycleHandOpacity;
+  }
+  if ($("handOpacitySlider")) {
+    $("handOpacitySlider").oninput = e => {
+      setHandOpacity(parseInt(e.target.value, 10) / 100);
+    };
+  }
+  if ($("btnToggleCoachHud")) {
+    $("btnToggleCoachHud").onclick = () => {
+      coachHudMode = coachHudMode === "compact" ? "detailed" : (coachHudMode === "detailed" ? "off" : "compact");
+      showDetailedCoachHud = (coachHudMode === "detailed");
+      if (fb3dEngine) fb3dEngine.hudMode = coachHudMode;
+      syncHarmonyConsoleUI();
+      drawFB();
+    };
+  }
+  if ($("btnToggleRoutine")) {
+    $("btnToggleRoutine").onclick = () => toggleRoutineArena();
+  }
+  if ($("btnCloseRoutine")) {
+    $("btnCloseRoutine").onclick = () => toggleRoutineArena(false);
+  }
+  if ($("routineCourseSel")) {
+    $("routineCourseSel").onchange = e => {
+      activeRoutineCourseId = e.target.value;
+      activeRoutineStageIdx = null;
+      stopRoutineTimer();
+      routineSessionElapsedSec = 0;
+      renderRoutineArena();
+    };
+  }
+  if ($("btnRoutineReset")) {
+    $("btnRoutineReset").onclick = () => {
+      if (routineProgress[activeRoutineCourseId]) {
+        delete routineProgress[activeRoutineCourseId];
+        saveRoutineProgress();
+      }
+      activeRoutineStageIdx = null;
+      routineStageSolves = 0;
+      stopRoutineTimer();
+      routineSessionElapsedSec = 0;
+      renderRoutineArena();
+    };
+  }
+  if ($("btnStopJamInline")) {
+    $("btnStopJamInline").onclick = () => stopJamTrack();
+  }
+  if ($("lickStyleSel")) {
+    $("lickStyleSel").onchange = e => {
+      if (isAutoDemoPlaying) stopAutoDemo();
+      if (isLickChallengeActive) stopLickChallenge();
+      activeLickStyle = e.target.value;
+      lickPreviewStepIdx = 0;
+      rebuildLickSelectors();
+      syncHarmonyConsoleUI();
+      drawFB();
+    };
+  }
+  if ($("lickSel")) {
+    $("lickSel").onchange = e => {
+      if (isAutoDemoPlaying) stopAutoDemo();
+      if (isLickChallengeActive) stopLickChallenge();
+      activeLickId = e.target.value;
+      lickPreviewStepIdx = 0;
+      const lk = getActiveLick();
+      if (lk && lk.defaultBpm) {
+        lickBpm = lk.defaultBpm;
+      }
+      rebuildLickSelectors();
+      syncHarmonyConsoleUI();
+      drawFB();
+    };
+  }
+  if ($("lickTempoSel")) {
+    $("lickTempoSel").onchange = e => {
+      lickBpm = parseInt(e.target.value, 10) || 84;
+    };
+  }
+  if ($("btnLickChallenge")) {
+    $("btnLickChallenge").onclick = () => {
+      if (isLickChallengeActive) stopLickChallenge();
+      else startLickChallenge();
+    };
+  }
+  syncHarmonyConsoleUI();
+  rebuildVoicingQuickChips();
   document.querySelectorAll(".v3d-preset-btn").forEach(btn => {
     btn.onclick = () => setFbViewMode(btn.getAttribute("data-view3d"));
   });
@@ -6447,17 +8608,28 @@ function bindEvents() {
   if ($("startBtn")) $("startBtn").onclick = () => running ? stop() : start();
   if ($("keySel")) {
     $("keySel").onchange = e => {
+      if (isAutoDemoPlaying) stopAutoDemo();
       selectedTheoryPc = null;
       rootPc = parseInt(e.target.value, 10);
       rebuildVoicingSel();
+      if (guideMode === "lick") {
+        lickPreviewStepIdx = 0;
+        if (isLickChallengeActive) lickChallengeStepIdx = 0;
+        renderLickTracker();
+      }
       drawFB();
       renderCircleOfFifths();
       if (voicingMode) updateVoicingGuide();
       if (quizMode) newQuiz();
+      if (isJamPlaying) {
+        stopJamTrack();
+        startJamTrack();
+      }
     };
   }
   if ($("scaleSel")) {
     $("scaleSel").onchange = e => {
+      if (isAutoDemoPlaying) stopAutoDemo();
       selectedTheoryPc = null;
       scaleId = e.target.value;
       drawFB();
@@ -6475,13 +8647,23 @@ function bindEvents() {
       currentTuningId = e.target.value;
       const tDict = getTuningsForInstrument();
       if (tDict[currentTuningId]) {
-        strings = [...tDict[currentTuningId]];
-        for (let s = 0; s < strings.length; s++) {
-          if ($("strSel_" + s)) $("strSel_" + s).value = strings[s];
+        baseStrings = [...tDict[currentTuningId]];
+        applyEffectiveStrings();
+        for (let s = 0; s < baseStrings.length; s++) {
+          if ($("strSel_" + s)) $("strSel_" + s).value = baseStrings[s];
         }
         rebuildTunerUI();
         drawFB();
       }
+    };
+  }
+
+  if ($("capoSel")) {
+    $("capoSel").onchange = e => {
+      capoFret = Math.max(0, Math.min(12, parseInt(e.target.value, 10) || 0));
+      applyEffectiveStrings();
+      rebuildTunerUI();
+      drawFB();
     };
   }
 
@@ -6492,12 +8674,13 @@ function bindEvents() {
       if ($("tuningCustomField")) $("tuningCustomField").style.display = (tuningMode === "custom") ? "block" : "none";
       const tDict = getTuningsForInstrument();
       if (tuningMode === "preset") {
-        if (tDict[currentTuningId]) strings = [...tDict[currentTuningId]];
+        if (tDict[currentTuningId]) baseStrings = [...tDict[currentTuningId]];
       } else {
-        for (let s = 0; s < strings.length; s++) {
-          if ($("strSel_" + s)) strings[s] = parseInt($("strSel_" + s).value, 10);
+        for (let s = 0; s < baseStrings.length; s++) {
+          if ($("strSel_" + s)) baseStrings[s] = parseInt($("strSel_" + s).value, 10);
         }
       }
+      applyEffectiveStrings();
       rebuildTunerUI();
       drawFB();
     };
@@ -6528,6 +8711,7 @@ function bindEvents() {
 
   if ($("voicingSel")) {
     $("voicingSel").onchange = e => {
+      if (isAutoDemoPlaying) stopAutoDemo();
       selectedTheoryPc = null;
       const val = e.target.value;
       if (val === "all") {
@@ -6540,6 +8724,7 @@ function bindEvents() {
           voicingMode = true;
         }
       }
+      rebuildVoicingQuickChips();
       drawFB();
     };
   }
@@ -6569,6 +8754,7 @@ function bindEvents() {
   }
   if ($("chordTypeSel")) {
     $("chordTypeSel").onchange = e => {
+      if (isAutoDemoPlaying) stopAutoDemo();
       selectedTheoryPc = null;
       chordTypeVal = e.target.value;
       rebuildVoicingSel();
@@ -6601,7 +8787,47 @@ function bindEvents() {
         if (!isNaN(pcVal)) {
           rootPc = pcVal;
           if ($("keySel")) $("keySel").value = pcVal;
-          if (guideMode === "chord") {
+          if (guideMode === "lick" && currentInstrument !== "bass") {
+    if (isLickChallengeActive) stopLickChallenge();
+    const lSteps = getResolvedLickSteps();
+    if (lSteps.length === 0) return;
+
+    isAutoDemoPlaying = true;
+    lickPreviewStepIdx = 0;
+    syncHarmonyConsoleUI();
+
+    const msPerBeat = 60000 / Math.max(50, lickBpm || 84);
+    let elapsedMs = 0;
+    lSteps.forEach((st, idx) => {
+      const tid = setTimeout(() => {
+        if (!isAutoDemoPlaying) return;
+        playMidiNote(st.midi);
+        lickPreviewStepIdx = idx;
+        hoveredFretNote = { s: st.s, fret: st.fret, finger: st.finger, pc: st.pc, midi: st.midi };
+        litPcs = [st.pc];
+        if ($("bigNote")) $("bigNote").textContent = NOTE[st.pc];
+        if ($("degTxt")) $("degTxt").textContent = t("degPrefix") + (DEG[pc(st.midi - rootPc)] || "");
+        if ($("hz")) $("hz").textContent = `${Math.round(midiToFreq(st.midi))}Hz`;
+        updateHudArcGauge(0, false);
+        const v = $("verdict");
+        if (v) { v.textContent = t("verdictInScale"); v.className = "verdict ok"; }
+        renderLickTracker(idx);
+        updateFretboardLit();
+      }, elapsedMs);
+      autoDemoTimers.push(tid);
+      elapsedMs += Math.round((st.beats || 0.5) * msPerBeat);
+    });
+
+    const endTid = setTimeout(() => {
+      stopAutoDemo();
+      renderLickTracker(-1);
+    }, elapsedMs + 420);
+    autoDemoTimers.push(endTid);
+    return;
+  }
+
+  if (guideMode === "chord") {
+    if (typeof onRoutineEvent === "function") onRoutineEvent("chord_demo", { chordTypeVal, currentVoicingIdx });
             if (clickedMinor && (chordTypeVal === "major" || chordTypeVal === "maj7")) {
               chordTypeVal = (chordTypeVal === "maj7") ? "min7" : "minor";
               if ($("chordTypeSel")) $("chordTypeSel").value = chordTypeVal;
@@ -6722,6 +8948,46 @@ function bindEvents() {
   if ($("asioStatusBadge")) {
     $("asioStatusBadge").onclick = () => toggleAsioSmartPopover();
   }
+  if ($("vstAmpTopBtn")) {
+    $("vstAmpTopBtn").onclick = () => toggleVstAmpPopover();
+  }
+  if ($("btnCloseVstPopover")) {
+    $("btnCloseVstPopover").onclick = () => closeVstAmpPopover();
+  }
+  if ($("btnVstRescan")) {
+    $("btnVstRescan").onclick = () => sendVstWsCommand({ type: "vst_rescan" });
+  }
+  document.querySelectorAll(".vst-mode-btn[data-vst-mode]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const m = btn.getAttribute("data-vst-mode");
+      sendVstWsCommand({ type: "vst_set_mode", mode: m });
+    });
+  });
+  document.querySelectorAll(".vst-snap-btn[data-snap-slot]").forEach(btn => {
+    const slot = btn.getAttribute("data-snap-slot");
+    btn.addEventListener("click", () => {
+      sendVstWsCommand({ type: "vst_snapshot", action: "load", slot });
+    });
+    btn.addEventListener("contextmenu", e => {
+      e.preventDefault();
+      sendVstWsCommand({ type: "vst_snapshot", action: "save", slot });
+    });
+  });
+  if ($("vstInChSel")) {
+    $("vstInChSel").onchange = e => {
+      sendVstWsCommand({ type: "vst_set_hw", input_channel: parseInt(e.target.value, 10) || 0 });
+    };
+  }
+  if ($("vstBufferSel")) {
+    $("vstBufferSel").onchange = e => {
+      sendVstWsCommand({ type: "vst_set_hw", block_size: parseInt(e.target.value, 10) || 128 });
+    };
+  }
+  if ($("vstRecSrcSel")) {
+    $("vstRecSrcSel").onchange = e => {
+      sendVstWsCommand({ type: "vst_set_hw", rec_source: e.target.value || "both" });
+    };
+  }
   if ($("btnCloseAsioPopover")) {
     $("btnCloseAsioPopover").onclick = () => closeAsioSmartPopover();
   }
@@ -6783,11 +9049,27 @@ function bindEvents() {
   }
   window.addEventListener("resize", () => {
     positionAsioSmartPopover();
+    positionVstAmpPopover();
     if (typeof updateMusicTheoryCoach === "function") updateMusicTheoryCoach(true);
   });
-  window.addEventListener("scroll", positionAsioSmartPopover, true);
+  window.addEventListener("scroll", () => {
+    positionAsioSmartPopover();
+    positionVstAmpPopover();
+  }, true);
   window.addEventListener("keydown", e => {
-    if (e.key === "Escape" && asioPopoverOpen) closeAsioSmartPopover();
+    if (e.key === "Escape") {
+      if (asioPopoverOpen) closeAsioSmartPopover();
+      if (vstPopoverOpen) closeVstAmpPopover();
+    }
+  });
+  document.addEventListener("click", e => {
+    if (vstPopoverOpen) {
+      const pop = $("vstAmpPopover");
+      const btn = $("vstAmpTopBtn");
+      if (pop && !pop.contains(e.target) && btn && !btn.contains(e.target)) {
+        closeVstAmpPopover();
+      }
+    }
   });
 
   if ($("fb")) {
@@ -6876,6 +9158,9 @@ function bindEvents() {
         if (isRhythmPlaying) {
           checkRhythmHit([{ f: midiToFreq(midi), midi }], midiToFreq(midi), midi, 0);
         }
+        if (isLickChallengeActive) {
+          checkLickChallengeHit(midi, 0);
+        }
       }
     };
     $("fb").onmousemove = e => {
@@ -6934,7 +9219,7 @@ function bindEvents() {
   if ($("rhythmDrillSel")) {
     $("rhythmDrillSel").onchange = e => {
       rhythmDrillId = e.target.value;
-      if (!isRhythmPlaying) updateFretboardLit();
+      if (!isRhythmPlaying) drawFB();
     };
   }
   if ($("rhythmMeterSel")) {
@@ -7008,9 +9293,10 @@ function rebuildCustomTuningUI() {
       o.textContent = `${NOTE[pc(m)]}${octave}`;
       sel.appendChild(o);
     }
-    sel.value = strings[s];
+    sel.value = baseStrings[s];
     sel.onchange = () => {
-      strings[s] = parseInt(sel.value, 10);
+      baseStrings[s] = parseInt(sel.value, 10);
+      applyEffectiveStrings();
       rebuildTunerUI();
       drawFB();
     };
@@ -7038,9 +9324,11 @@ async function initDeviceSel() {
   const ok = await probeAsioBridgeSilent(550);
   if (ok) {
     updateAsioStatusBadge("ok");
+    ensureVstControlSocket(true);
   } else if (!(autoFallbackPref || isRemoteWeb)) {
     updateAsioStatusBadge("warn");
   }
+  renderVstAmpUI();
 }
 
 // ---------- Init ----------
@@ -7048,6 +9336,10 @@ initLang();
 applyStaticI18n();
 buildKeySel();
 rebuildScaleSel();
+rebuildChordTypeSel();
+rebuildJamProgSel();
+rebuildLickSelectors();
+renderRoutineArena();
 rebuildTuningSel();
 rebuildCustomTuningUI();
 rebuildTunerUI();
@@ -7055,6 +9347,9 @@ rebuildVoicingSel();
 initSlideToggles();
 initAccordions();
 bindEvents();
+syncGuitarBodyUI();
+syncHandOpacityUI();
+initWebGL3DEngine();
 initDeviceSel();
 listOutputDevices();
 drawFB();
@@ -7065,6 +9360,8 @@ function handleHashRoute() {
   if (hash.includes("2d")) setFbViewMode("2d");
   else if (hash.includes("deep")) setFbViewMode("deep");
   else if (hash.includes("3d")) setFbViewMode("studio");
+  if (hash.includes("acoustic")) setGuitarBody("acoustic");
+  else if (hash.includes("strat")) setGuitarBody("electric");
   if (hash.includes("rosewood")) setNeckWood("rosewood");
   else if (hash.includes("maple")) setNeckWood("maple");
   else if (hash.includes("cyber")) setNeckWood("cyber");
@@ -7106,22 +9403,22 @@ function handleHashRoute() {
   if (hash.includes("asio")) {
     setTimeout(() => { openAsioSmartPopover(); }, 80);
   }
+  if (hash.includes("vst") || hash.includes("amp")) {
+    setTimeout(() => { openVstAmpPopover(); }, 100);
+  }
   if (hash.includes("theory")) {
     theoryDeepExpanded = true;
     updateMusicTheoryCoach(true);
   }
-  if (hash.includes("drawer") || hash.includes("rec") || hash.includes("recording")) {
+  if (hash.includes("drawer") || hash.includes("rec") || hash.includes("recording") || hash.includes("tuner") || hash.includes("jam")) {
     const drawer = $("sideDrawer");
     const backdrop = $("sideDrawerBackdrop");
     if (drawer) drawer.classList.add("open");
     if (backdrop) backdrop.classList.add("open");
-    if (hash.includes("rec") || hash.includes("recording")) {
-      const accHeaders = document.querySelectorAll(".accordion-header");
-      if (accHeaders && accHeaders[2]) {
-        const item = accHeaders[2].closest(".accordion-item");
-        if (item) item.classList.add("expanded");
-      }
-    }
+    if (hash.includes("rec") || hash.includes("recording")) switchDrawerTab("record");
+    else if (hash.includes("tuner")) switchDrawerTab("tuner");
+    else if (hash.includes("jam")) switchDrawerTab("jam");
+    else switchDrawerTab("settings");
   }
 }
 handleHashRoute();

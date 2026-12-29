@@ -46,15 +46,15 @@
 
   const UI_STRINGS = {
     ko: {
-      badgeLive: "🎓 LIVE 이론 코치",
+      badgeLive: "THEORY",
       quizHidden: "퀴즈 모드 진행 중 — 정답 스포일러 방지를 위해 이론 힌트를 숨겼습니다.",
-      btnCalloutOn: "💬 말풍선 ON",
-      btnCalloutOff: "💬 말풍선 OFF",
-      btnDeepOpen: "📖 이론 자세히 보기 ▴",
-      btnDeepClosed: "📖 이론 자세히 보기 ▾",
-      cardFormulaTitle: "📐 공식 & 12음 건반",
-      cardNoteTitlePrefix: "🎯 지금 음",
-      cardChordsTitle: "🎼 어울리는 코드 & 연주 팁",
+      btnCalloutOn: "말풍선 ON",
+      btnCalloutOff: "말풍선 OFF",
+      btnDeepOpen: "이론 상세 ▴",
+      btnDeepClosed: "이론 상세 ▾",
+      cardFormulaTitle: "공식 & 12음 건반",
+      cardNoteTitlePrefix: "현재 음",
+      cardChordsTitle: "어울리는 코드 & 연주 팁",
       lblStability: "화성 안정도",
       lblHigh: "안정",
       lblMid: "캐릭터",
@@ -93,15 +93,15 @@
       resolveNearest: "스케일 복귀"
     },
     en: {
-      badgeLive: "🎓 LIVE Theory Coach",
+      badgeLive: "THEORY",
       quizHidden: "Quiz active — theory hints are hidden to avoid spoiling the answer.",
-      btnCalloutOn: "💬 Callout ON",
-      btnCalloutOff: "💬 Callout OFF",
-      btnDeepOpen: "📖 Deep Theory ▴",
-      btnDeepClosed: "📖 Deep Theory ▾",
-      cardFormulaTitle: "📐 Formula & 12-Tone Keys",
-      cardNoteTitlePrefix: "🎯 Active Note",
-      cardChordsTitle: "🎼 Backing Chords & Phrasing",
+      btnCalloutOn: "Callout ON",
+      btnCalloutOff: "Callout OFF",
+      btnDeepOpen: "Theory Details ▴",
+      btnDeepClosed: "Theory Details ▾",
+      cardFormulaTitle: "Formula & 12-Tone Keys",
+      cardNoteTitlePrefix: "Active Note",
+      cardChordsTitle: "Backing Chords & Phrasing",
       lblStability: "Harmonic Stability",
       lblHigh: "Stable",
       lblMid: "Color",
@@ -140,15 +140,15 @@
       resolveNearest: "In-Scale Step"
     },
     ja: {
-      badgeLive: "🎓 LIVE 理論コーチ",
+      badgeLive: "THEORY",
       quizHidden: "クイズ進行中 — 解答保護のため理論ヒントを非表示にしています。",
-      btnCalloutOn: "💬 吹き出し ON",
-      btnCalloutOff: "💬 吹き出し OFF",
-      btnDeepOpen: "📖 理論を詳しく見る ▴",
-      btnDeepClosed: "📖 理論を詳しく見る ▾",
-      cardFormulaTitle: "📐 公式 & 12音ミニ鍵盤",
-      cardNoteTitlePrefix: "🎯 現在の音",
-      cardChordsTitle: "🎼 合うコード & 実践ヒント",
+      btnCalloutOn: "吹き出し ON",
+      btnCalloutOff: "吹き出し OFF",
+      btnDeepOpen: "理論詳細 ▴",
+      btnDeepClosed: "理論詳細 ▾",
+      cardFormulaTitle: "公式 & 12音ミニ鍵盤",
+      cardNoteTitlePrefix: "現在の音",
+      cardChordsTitle: "合うコード & 実践ヒント",
       lblStability: "和声の安定度",
       lblHigh: "安定",
       lblMid: "カラー",
@@ -206,9 +206,9 @@
         ja: "{n0}・{n2}・{n4}・{n7}・{n9} に絞るとメジャーペンタトニックとして安定して弾けます。"
       },
       tip: {
-        ko: "🎸 팁: {n0} 메이저 코드 위에서는 4도({n5})를 오래 끌기보다 장3도({n4})·장7도({n11})로 스치듯 해결하세요.",
-        en: "🎸 Tip: On a {n0} chord, pass quickly through 4th ({n5}) into crisp 3rd ({n4}) or 7th ({n11}).",
-        ja: "🎸 ヒント: {n0}コード上では4度({n5})を長く伸ばさず、3度({n4})や7度({n11})へ着地させましょう。"
+        ko: "팁: {n0} 메이저 코드 위에서는 4도({n5})를 오래 끌기보다 장3도({n4})·장7도({n11})로 스치듯 해결하세요.",
+        en: "Tip: On a {n0} chord, pass quickly through 4th ({n5}) into crisp 3rd ({n4}) or 7th ({n11}).",
+        ja: "ヒント: {n0}コード上では4度({n5})を長く伸ばさず、3度({n4})や7度({n11})へ着地させましょう。"
       }
     },
     natural_minor: {
@@ -228,9 +228,9 @@
         ja: "b6({n8})から5度({n7})への下行解決をペンタトニックに混ぜると表情が豊かになります。"
       },
       tip: {
-        ko: "🎸 팁: {n8}→{n7} 반음 하행 라인을 넣고 싶다면 단6도({n8})에서 5도({n7})로 슬라이드해 보세요.",
-        en: "🎸 Tip: Slide down the emotional half-step b6 ({n8}) → 5 ({n7}) over {n0}m and {n8} chords.",
-        ja: "🎸 ヒント: b6({n8})→5({n7}) の半音ダウンをスライドで繋ぐと哀愁あるフレーズになります。"
+        ko: "팁: {n8}→{n7} 반음 하행 라인을 넣고 싶다면 단6도({n8})에서 5도({n7})로 슬라이드해 보세요.",
+        en: "Tip: Slide down the emotional half-step b6 ({n8}) → 5 ({n7}) over {n0}m and {n8} chords.",
+        ja: "ヒント: b6({n8})→5({n7}) の半音ダウンをスライドで繋ぐと哀愁あるフレーズになります。"
       }
     },
     harmonic_minor: {
@@ -250,9 +250,9 @@
         ja: "V7コード({n7}7)の瞬間に使うと、長3度にあたる{n11}が完璧に調和します。"
       },
       tip: {
-        ko: "🎸 팁: {n7}7 코드에서 7도({n11})→루트({n0}) 반음 상행 해결이나 이코노미 피킹 아르페지오를 연습하세요.",
-        en: "🎸 Tip: Highlight the exotic {n8} → {n11} → {n0} turn over {n7}7 → {n0}m cadences.",
-        ja: "🎸 ヒント: {n7}7上で {n8} → {n11} → {n0} の動きを強調すると劇的な効果が出ます。"
+        ko: "팁: {n7}7 코드에서 7도({n11})→루트({n0}) 반음 상행 해결이나 이코노미 피킹 아르페지오를 연습하세요.",
+        en: "Tip: Highlight the exotic {n8} → {n11} → {n0} turn over {n7}7 → {n0}m cadences.",
+        ja: "ヒント: {n7}7上で {n8} → {n11} → {n0} の動きを強調すると劇的な効果が出ます。"
       }
     },
     melodic_minor: {
@@ -272,9 +272,9 @@
         ja: "b3({n3})の陰りと ♮6({n9})・♮7({n11})の洗練さが同居する都会的なサウンドです。"
       },
       tip: {
-        ko: "🎸 팁: 1·b3·5·7({n0}·{n3}·{n7}·{n11}) 아르페지오를 연결해 세련된 퓨전 톤을 만들어 보세요.",
-        en: "🎸 Tip: Outline {n0}-{n3}-{n7}-{n11} (mMaj7 arpeggio) for an instant modern fusion color.",
-        ja: "🎸 ヒント: {n0}-{n3}-{n7}-{n11} のm(maj7)アルペジオを軸に組み立てるのがおすすめです。"
+        ko: "팁: 1·b3·5·7({n0}·{n3}·{n7}·{n11}) 아르페지오를 연결해 세련된 퓨전 톤을 만들어 보세요.",
+        en: "Tip: Outline {n0}-{n3}-{n7}-{n11} (mMaj7 arpeggio) for an instant modern fusion color.",
+        ja: "ヒント: {n0}-{n3}-{n7}-{n11} のm(maj7)アルペジオを軸に組み立てるのがおすすめです。"
       }
     },
     major_pent: {
@@ -294,9 +294,9 @@
         ja: "{n9}マイナーペンタと同じ指板配置ですが、{n0}(1)と{n4}(3)を着地点にするとメジャーに聴こえます。"
       },
       tip: {
-        ko: "🎸 팁: 단3도({n3})에서 장3도({n4})로 빠르게 해머링하거나 더블스톱 벤딩을 주면 컨트리·소울 릭이 됩니다.",
-        en: "🎸 Tip: Hammer-on from {n3} (b3) into {n4} (3) or bend {n2}→{n4} for sweet country/soul bends.",
-        ja: "🎸 ヒント: {n3}→{n4} のハンマリングや {n2}→{n4} のチョーキングでソウル/ポップスらしい表現になります。"
+        ko: "팁: 단3도({n3})에서 장3도({n4})로 빠르게 해머링하거나 더블스톱 벤딩을 주면 컨트리·소울 릭이 됩니다.",
+        en: "Tip: Hammer-on from {n3} (b3) into {n4} (3) or bend {n2}→{n4} for sweet country/soul bends.",
+        ja: "ヒント: {n3}→{n4} のハンマリングや {n2}→{n4} のチョーキングでソウル/ポップスらしい表現になります。"
       }
     },
     minor_pent: {
@@ -317,9 +317,9 @@
         ja: "+b5({n6}) でブルーススケール、+2({n2})・b6({n8}) でナチュラルマイナーに発展します。"
       },
       tip: {
-        ko: "🎸 팁: Box 1에서 b3({n3})를 1/4음 살짝 당긴 뒤 1({n0})·5({n7})로 내려오면 깔끔한 록·블루스 릭이 완성됩니다.",
-        en: "🎸 Tip: Give b3 ({n3}) a slight quarter-tone curl before resolving firmly to {n0} (1) or {n7} (5).",
-        ja: "🎸 ヒント: b3({n3})をわずかにクォーターチョーキングしてから {n0}(1) や {n7}(5) へ着地させましょう。"
+        ko: "팁: Box 1에서 b3({n3})를 1/4음 살짝 당긴 뒤 1({n0})·5({n7})로 내려오면 깔끔한 록·블루스 릭이 완성됩니다.",
+        en: "Tip: Give b3 ({n3}) a slight quarter-tone curl before resolving firmly to {n0} (1) or {n7} (5).",
+        ja: "ヒント: b3({n3})をわずかにクォーターチョーキングしてから {n0}(1) や {n7}(5) へ着地させましょう。"
       }
     },
     blues: {
@@ -339,9 +339,9 @@
         ja: "{n5}(4)–{n6}(b5)–{n7}(5) の半音連結ラインがブルース特有のうねりを生みます。"
       },
       tip: {
-        ko: "🎸 팁: 블루 노트 {n6}(b5)는 길게 끌기보다 4({n5})→b5({n6})→5({n7}) 패싱이나 슬라이드용으로 활용하세요.",
-        en: "🎸 Tip: Pass quickly through {n6} (b5) between {n5} and {n7} rather than resting on it.",
-        ja: "🎸 ヒント: ブルーノート {n6}(b5) は伸ばし続けず、{n5} と {n7} を繋ぐ経過音・スライドに使います。"
+        ko: "팁: 블루 노트 {n6}(b5)는 길게 끌기보다 4({n5})→b5({n6})→5({n7}) 패싱이나 슬라이드용으로 활용하세요.",
+        en: "Tip: Pass quickly through {n6} (b5) between {n5} and {n7} rather than resting on it.",
+        ja: "ヒント: ブルーノート {n6}(b5) は伸ばし続けず、{n5} と {n7} を繋ぐ経過音・スライドに使います。"
       }
     },
     dorian: {
@@ -361,9 +361,9 @@
         ja: "{n0}マイナーペンタに特性音 ♮6({n9}) と 2({n2}) を足すだけで即ドリアンサウンドになります。"
       },
       tip: {
-        ko: "🎸 팁: 반주에 {n0}m7 → {n5}7(IV7) 코드가 나오면 ♮6도({n9})를 의도적으로 강조해 보세요.",
-        en: "🎸 Tip: Target the signature ♮6 ({n9}) against {n0}m7 → {n5}7 vamps to highlight the Dorian lift.",
-        ja: "🎸 ヒント: {n0}m7 → {n5}7 の進行で特性音の ♮6({n9}) を強調するとドリアンらしさが際立ちます。"
+        ko: "팁: 반주에 {n0}m7 → {n5}7(IV7) 코드가 나오면 ♮6도({n9})를 의도적으로 강조해 보세요.",
+        en: "Tip: Target the signature ♮6 ({n9}) against {n0}m7 → {n5}7 vamps to highlight the Dorian lift.",
+        ja: "ヒント: {n0}m7 → {n5}7 の進行で特性音の ♮6({n9}) を強調するとドリアンらしさが際立ちます。"
       }
     },
     phrygian: {
@@ -383,9 +383,9 @@
         ja: "開放弦ペダルに乗せて {n1}(b2) → {n0}(1) の半音解決を繰り返すのが王道です。"
       },
       tip: {
-        ko: "🎸 팁: {n0} 오픈현/페달음 사이로 b2({n1})와 b3({n3})를 번갈아 치면 강렬한 메탈·스패니시 리프가 됩니다.",
-        en: "🎸 Tip: Pedal on root {n0} while weaving {n1} (b2) and {n3} (b3) for instant Spanish or metal riffs.",
-        ja: "🎸 ヒント: ルート{n0}を刻みながら b2({n1}) と b3({n3}) を絡めると強烈なリフになります。"
+        ko: "팁: {n0} 오픈현/페달음 사이로 b2({n1})와 b3({n3})를 번갈아 치면 강렬한 메탈·스패니시 리프가 됩니다.",
+        en: "Tip: Pedal on root {n0} while weaving {n1} (b2) and {n3} (b3) for instant Spanish or metal riffs.",
+        ja: "ヒント: ルート{n0}を刻みながら b2({n1}) と b3({n3}) を絡めると強烈なリフになります。"
       }
     },
     lydian: {
@@ -405,9 +405,9 @@
         ja: "メジャースケールのアボイドノートが #4({n6}) になり、maj7(#11) の澄んだ響きが得られます。"
       },
       tip: {
-        ko: "🎸 팁: {n0}maj7 반주 위에서 {n6}(#4)를 길게 끌거나 5도({n7})로 반음 슬라이드해 보세요.",
-        en: "🎸 Tip: Sustain #4 ({n6}) or slide {n6} ↔ {n7} gently over a static {n0}maj7 pad.",
-        ja: "🎸 ヒント: {n0}maj7上で #4({n6}) を伸ばしたり {n7}(5) へ半音スライドさせると幻想的に響きます。"
+        ko: "팁: {n0}maj7 반주 위에서 {n6}(#4)를 길게 끌거나 5도({n7})로 반음 슬라이드해 보세요.",
+        en: "Tip: Sustain #4 ({n6}) or slide {n6} ↔ {n7} gently over a static {n0}maj7 pad.",
+        ja: "ヒント: {n0}maj7上で #4({n6}) を伸ばしたり {n7}(5) へ半音スライドさせると幻想的に響きます。"
       }
     },
     mixolydian: {
@@ -427,9 +427,251 @@
         ja: "{n4}(3) と {n10}(b7) が {n0}7 コードの要であるガイドトーンになります。"
       },
       tip: {
-        ko: "🎸 팁: {n0}7 리프에서 단3도({n3})에서 장3도({n4})로 해머링한 뒤 b7({n10})으로 마무리해 보세요.",
-        en: "🎸 Tip: Hammer {n3}(b3)→{n4}(3) and drop into {n10}(b7) for classic funk-rock groove.",
-        ja: "🎸 ヒント: {n3}→{n4} へハンマリングし、{n10}(b7) で締めるとファンキーなロックリックになります。"
+        ko: "팁: {n0}7 리프에서 단3도({n3})에서 장3도({n4})로 해머링한 뒤 b7({n10})으로 마무리해 보세요.",
+        en: "Tip: Hammer {n3}(b3)→{n4}(3) and drop into {n10}(b7) for classic funk-rock groove.",
+        ja: "ヒント: {n3}→{n4} へハンマリングし、{n10}(b7) で締めるとファンキーなロックリックになります。"
+      }
+    },
+    locrian: {
+      semis: [0, 1, 3, 5, 6, 8, 10],
+      characterSemis: [1, 6],
+      relOffset: 1, relSuffix: " Major", relType: { ko: "모체 메이저 키", en: "Parent Key", ja: "親スケール" },
+      chordsSpec: [[0, "m7b5"], [5, "m7"], [10, "m"], [1, "maj7"]],
+      progSpec: [[0, "m7b5"], [5, "7"], [10, "m7"]],
+      summary: {
+        ko: "b2({n1})와 b5({n6})가 결합되어 하프 디미니쉬(m7b5) 코드 위에서 어둡고 긴장감 있게 울리는 7번째 모드입니다.",
+        en: "Dark 7th mode anchored by b2 ({n1}) and b5 ({n6}), matching half-diminished (m7b5) ii chords in minor keys.",
+        ja: "b2({n1}) と b5({n6}) がハーフディミニッシュ(m7b5)コード上で緊張感を生む第7モードです。"
+      },
+      expansion: {
+        ko: "1-b3-b5-b7({n0}·{n3}·{n6}·{n10}) m7b5 코드톤을 중심으로 b2({n1})를 경과음으로 쓰면 퓨전·재즈 색채가 삽니다.",
+        en: "Center phrases around the {n0}-{n3}-{n6}-{n10} (m7b5) core before resolving to the minor V7.",
+        ja: "{n0}・{n3}・{n6}・{n10} のm7b5アルペジオを軸にすると整理して歌えます。"
+      },
+      tip: {
+        ko: "팁: 마이너 키 ii–V–i 진행의 ii°({n0}m7b5) 코드에서 b5({n6})를 명확히 짚어 보세요.",
+        en: "Tip: Target the flat 5th ({n6}) directly over {n0}m7b5 before stepping into V7.",
+        ja: "ヒント: マイナーii-V-iの {n0}m7b5 上で b5({n6}) を明確に鳴らしましょう。"
+      }
+    },
+    phrygian_dom: {
+      semis: [0, 1, 4, 5, 7, 8, 10],
+      characterSemis: [1, 4],
+      relOffset: 5, relSuffix: "m", relType: { ko: "모체 하모닉 마이너", en: "Parent Harm. Min", ja: "親ハーモニックマイナー" },
+      chordsSpec: [[0, "7"], [1, "maj7"], [8, ""], [10, "m"]],
+      progSpec: [[0, "7"], [1, ""], [0, "7"]],
+      summary: {
+        ko: "하모닉 마이너의 5번째 모드로, 장3도({n4})와 b2({n1}) 사이의 증2도 간격이 스패니시·네오클래시컬·메탈 풍을 만듭니다.",
+        en: "5th mode of Harmonic Minor blending major 3rd ({n4}) with exotic b2 ({n1}) for Spanish, neo-classical, and metal leads.",
+        ja: "ハーモニックマイナー第5モード。長3度({n4})とb2({n1})の間隔が情熱的・ネオクラシカルな響きを生みます。"
+      },
+      expansion: {
+        ko: "단7도({n10})와 장3도({n4}) 덕분에 도미넌트 {n0}7 코드 위에서 강렬하게 어울립니다.",
+        en: "Its 3rd ({n4}) and b7 ({n10}) fit seamlessly over dominant {n0}7 vamps resolving to {n5}m.",
+        ja: "長3度({n4})と短7度({n10})により、{n0}7 ドミナントコード上で鮮やかに決まります。"
+      },
+      tip: {
+        ko: "팁: {n1}(b2)→{n4}(3)로 이어지는 3프렛 이국적 도약을 페달 톤과 함께 쳐 보세요.",
+        en: "Tip: Leap boldly between {n1} (b2) and {n4} (3) over a low {n0} pedal drone.",
+        ja: "ヒント: ルートを刻みながら {n1}(b2) と {n4}(3) のエキゾチックな跳躍を鳴らしてみましょう。"
+      }
+    },
+    lydian_dom: {
+      semis: [0, 2, 4, 6, 7, 9, 10],
+      characterSemis: [6, 10],
+      relOffset: 7, relSuffix: "m Melodic", relType: { ko: "모체 멜로딕 마이너", en: "Parent Mel. Min", ja: "親メロディックマイナー" },
+      chordsSpec: [[0, "7"], [2, "7"], [10, "maj7"]],
+      progSpec: [[0, "7"], [5, "maj7"], [0, "7"]],
+      summary: {
+        ko: "리디안의 #4({n6})와 믹솔리디안의 b7({n10})이 합쳐진 퓨전·재즈 대리 도미넌트 핵심 스케일입니다.",
+        en: "Combines Lydian's raised #4/{#11} ({n6}) with dominant b7 ({n10}) — essential for jazz fusion and tritone subs.",
+        ja: "リディアンの #4({n6}) と b7({n10}) が融合した、フュージョンや裏コード定番のスケールです。"
+      },
+      expansion: {
+        ko: "회피할 4도 음이 없어 {n0}7(#11) 코드 위에서 모든 음이 매끄럽게 울립니다.",
+        en: "Zero avoid notes: pitch {n6} (#11) rings cleanly right alongside {n0}7.",
+        ja: "アボイドノートがなく、{n0}7(#11) コード上で全ての音がクリアに鳴ります。"
+      },
+      tip: {
+        ko: "팁: bII7 대리 코드나 멈춰 있지 않는 펑크·퓨전 {n0}7 브레이크에서 #4({n6})를 강조해 보세요.",
+        en: "Tip: Highlight #4 ({n6}) over non-resolving dominant 7th vamps or bII7 tritone substitutions.",
+        ja: "ヒント: 解決しない7thコードや裏コード上で #4({n6}) を響かせると都会的になります。"
+      }
+    },
+    altered: {
+      semis: [0, 1, 3, 4, 6, 8, 10],
+      characterSemis: [1, 3, 6, 8],
+      relOffset: 1, relSuffix: "m Melodic", relType: { ko: "모체 멜로딕 마이너", en: "Parent Mel. Min", ja: "親メロディックマイナー" },
+      chordsSpec: [[0, "7#9"], [5, "maj7"], [5, "m7"]],
+      progSpec: [[7, "m7"], [0, "7"], [5, "maj7"]],
+      summary: {
+        ko: "V7 코드에서 I로 해결되기 직전 b9·#9·b5·#5 모든 변화 텐션을 총동원해 극적인 긴장을 주는 슈퍼 로크리안 스케일입니다.",
+        en: "Super Locrian scale packing b9 ({n1}), #9 ({n3}), b5 ({n6}), and #5 ({n8}) around the 3rd & b7 for peak V7 tension.",
+        ja: "V7上で b9・#9・b5・#5 の全オルタードテンションを集約し、劇的な解決感を生むモードです。"
+      },
+      expansion: {
+        ko: "겉보기엔 어려워도 장3도({n4})·b7({n10}) 가이드톤 사이에 변화음을 스쳐 지나가며 I 코드로 해결하는 것이 핵심입니다.",
+        en: "Focus on sliding through {n3}(#9) and {n1}(b9) before landing neatly inside the target I chord.",
+        ja: "ガイドトーン({n4}・{n10})を意識しつつ #9({n3})→b9({n1}) を経由してトニックへ解決します。"
+      },
+      tip: {
+        ko: "팁: 반음 위 {n1} 멜로딕 마이너 폼 그대로 짚으면 지판에서 얼터드 운지가 즉시 보입니다.",
+        en: "Tip: Simply play {n1} Melodic Minor (half step above root {n0}) right over {n0}7!",
+        ja: "ヒント: ルートの半音上({n1})のメロディックマイナーを弾けば指板上がすぐ見えます。"
+      }
+    },
+    harmonic_major: {
+      semis: [0, 2, 4, 5, 7, 8, 11],
+      characterSemis: [4, 8, 11],
+      relOffset: 9, relSuffix: "m", relType: { ko: "근친 단조 참고", en: "Related Minor", ja: "関連短調" },
+      chordsSpec: [[0, "maj7"], [5, "m"], [7, "7"], [8, "maj7"]],
+      progSpec: [[0, "maj7"], [5, "m"], [0, "maj7"]],
+      summary: {
+        ko: "메이저 스케일의 6도를 반음 내린(b6·{n8}) 몽환적이고 클래시컬·네오소울 IVm 모달 인터체인지 사운드입니다.",
+        en: "Major scale with a lowered b6 ({n8}), bridging bright Ionian color with poignant IV minor modal mixture.",
+        ja: "メジャーの6度を半音下げた b6({n8}) により、透明感の中に切ない陰影が宿るスケールです。"
+      },
+      expansion: {
+        ko: "IVm({n5}m) 코드가 나오는 메이저 발라드나 시티팝에서 자연스럽게 b6({n8}) 라인을 쓸 수 있습니다.",
+        en: "Shine over I → iv minor cadences in ballads and film scores by singing {n8} (b6) → {n7} (5).",
+        ja: "I → iv マイナーへの進行で {n8}(b6) → {n7}(5) の動きを使うと美しく歌えます。"
+      },
+      tip: {
+        ko: "팁: 밝은 장7도({n11})와 애절한 b6({n8})의 대비를 살려 프레이즈를 엮어 보세요.",
+        en: "Tip: Contrast the luminous major 7th ({n11}) with the wistful b6 ({n8}) falling to 5.",
+        ja: "ヒント: 明るい長7度({n11})と哀愁の b6({n8}) の対比を活かしましょう。"
+      }
+    },
+    insen: {
+      semis: [0, 1, 5, 7, 10],
+      characterSemis: [1, 5],
+      relOffset: 10, relSuffix: "m7", relType: { ko: "관련 코드", en: "Chord Match", ja: "対応コード" },
+      chordsSpec: [[0, "m7"], [0, "7sus4"], [1, "maj7"]],
+      progSpec: [[0, "m7"], [1, "maj7"], [0, "m7"]],
+      summary: {
+        ko: "1-b2-4-5-b7 5음으로 구성된 일본 전통·모던 퓨전 감성의 신비롭고 여백 있는 펜타토닉(In-Sen)입니다.",
+        en: "Japanese 5-note pentatonic (1-b2-4-5-b7) prized by modern fusion & prog guitarists for spacious open intervals.",
+        ja: "1-b2-4-5-b7 から成る和風かつモダンフュージョンでも人気の高い陰旋法（インセン）です。"
+      },
+      expansion: {
+        ko: "b2({n1})→1({n0})과 4({n5})→b2({n1})의 독특한 4도·단2도 도약이 색다른 솔로 인상을 줍니다.",
+        en: "Wide 4th leaps mixed with the haunting {n1}(b2)→{n0}(1) step break predictable pentatonic habits.",
+        ja: "完全4度の跳躍と {n1}(b2)→{n0}(1) の響きで、マンネリ化したペンタ演奏を一新できます。"
+      },
+      tip: {
+        ko: "팁: {n0}m7 또는 {n0}7sus4 뱀프 위에서 해머링·풀오프로 여백을 남겨 치면 매력적입니다.",
+        en: "Tip: Let open-sounding 4th and b2 intervals breathe with legato pull-offs over {n0}sus4.",
+        ja: "ヒント: {n0}7sus4 上でプリングオフを使い間を空けて弾くと幻想的に響きます。"
+      }
+    },
+    arp_maj7: {
+      semis: [0, 4, 7, 11],
+      characterSemis: [4, 11],
+      relOffset: 4, relSuffix: "m", relType: { ko: "상단 트라이어드", en: "Upper Triad", ja: "上部トライアド" },
+      chordsSpec: [[0, "maj7"], [2, "m7"], [7, "7"]],
+      progSpec: [[2, "m7"], [7, "7"], [0, "maj7"]],
+      summary: {
+        ko: "{n0}maj7 코드의 핵심 4음(1·3·5·7)만 지판 전체에서 추적하는 아르페지오 맵입니다.",
+        en: "Pure {n0}maj7 arpeggio map (1-3-5-7) across the neck — essential for melodic chord-tone soloing.",
+        ja: "{n0}maj7 のコードトーン4音(1・3・5・7)だけを指板全体で可視化するアルペジオマップです。"
+      },
+      expansion: {
+        ko: "스케일 박스를 외운 다음 1-3-5-7 코드톤 위에 착지하면 솔로의 완성도가 단번에 올라갑니다.",
+        en: "Pair this map with {n0} Major/Lydian scales so every phrase locks straight onto the harmony.",
+        ja: "スケール内からこの4音を着地点に選ぶだけで、ソロの説得力が劇的に上がります。"
+      },
+      tip: {
+        ko: "팁: 3음({n4})과 7음({n11})만 연결해 가도 반주 코드가 선명하게 들립니다.",
+        en: "Tip: Connect 3rd ({n4}) and 7th ({n11}) across boxes to outline chord changes cleanly.",
+        ja: "ヒント: 3度({n4})と7度({n11})を繋ぐだけでもコードの輪郭がはっきり浮かび上がります。"
+      }
+    },
+    arp_min7: {
+      semis: [0, 3, 7, 10],
+      characterSemis: [3, 10],
+      relOffset: 3, relSuffix: " Major", relType: { ko: "상단 메이저", en: "Upper Triad", ja: "上部トライアド" },
+      chordsSpec: [[0, "m7"], [5, "7"], [10, "maj7"]],
+      progSpec: [[0, "m7"], [5, "7"], [10, "maj7"]],
+      summary: {
+        ko: "{n0}m7 코드의 4음(1·b3·5·b7) 지판 지도입니다. R&B·네오소울·재즈 스탠다드의 기본 축입니다.",
+        en: "{n0}m7 chord-tone arpeggio map (1-b3-5-b7) anchoring jazz ii-7, neo-soul, and minor funk.",
+        ja: "{n0}m7 のコードトーン(1・b3・5・b7)マップ。R&B・ネオソウル・ジャズの軸になります。"
+      },
+      expansion: {
+        ko: "상단 3음({n3}·{n7}·{n10})이 바로 나란한 조 {n3} 메이저 트라이어드와 일치합니다.",
+        en: "Notice the top three notes ({n3}-{n7}-{n10}) form a crisp {n3} Major triad right inside {n0}m7!",
+        ja: "上3音({n3}・{n7}・{n10})は {n3} メジャートライアドそのものであり、横移動にも便利です。"
+      },
+      tip: {
+        ko: "팁: 루트 대신 b3({n3})부터 아르페지오를 시작하면 단번에 세련된 라인이 됩니다.",
+        en: "Tip: Start your arpeggio runs from b3 ({n3}) or b7 ({n10}) instead of always hitting the root first.",
+        ja: "ヒント: ルートではなく b3({n3}) や b7({n10}) からアルペジオを始めると一気にプロっぽくなります。"
+      }
+    },
+    arp_dom7: {
+      semis: [0, 4, 7, 10],
+      characterSemis: [4, 10],
+      relOffset: 4, relSuffix: "dim", relType: { ko: "내부 디미니쉬", en: "Inner Dim", ja: "内包ディミニッシュ" },
+      chordsSpec: [[0, "7"], [5, "maj7"], [5, "m7"]],
+      progSpec: [[0, "7"], [5, "7"], [0, "7"]],
+      summary: {
+        ko: "{n0}7 도미넌트 코드의 추진력 있는 트라이톤(3·b7)과 1·5도를 표시한 아르페지오 지판입니다.",
+        en: "{n0}7 dominant arpeggio map (1-3-5-b7) highlighting the {n4}↔{n10} guide-tone tritone across the neck.",
+        ja: "{n0}7 の1・3・5・b7を示し、推進力の源となるトライトーン({n4}↔{n10})を掴みやすくします。"
+      },
+      expansion: {
+        ko: "블루스의 I7·IV7·V7 체인지나 재즈 V7→I 해결 라인을 그릴 때 가장 확실한 이정표가 됩니다.",
+        en: "Track the 3rd ({n4}) moving to the next chord's 7th or root during 12-bar blues turnarounds.",
+        ja: "ブルース進行や V7→I のコードチェンジを的確に表現する際の道標になります。"
+      },
+      tip: {
+        ko: "팁: b3({n3})를 살짝 밀어 장3도({n4})로 들어가며 1-3-5-b7을 타고 내려와 보세요.",
+        en: "Tip: Slide or curl {n3}→{n4} right into the 3rd, then roll down 5–b7–1.",
+        ja: "ヒント: {n3}→{n4} へ滑らせて長3度を捉え、5・b7・1と降りるのが王道です。"
+      }
+    },
+    arp_m7b5: {
+      semis: [0, 3, 6, 10],
+      characterSemis: [6, 10],
+      relOffset: 3, relSuffix: "m", relType: { ko: "상단 마이너", en: "Upper Minor", ja: "上部マイナー" },
+      chordsSpec: [[0, "m7b5"], [5, "7"], [10, "m7"]],
+      progSpec: [[0, "m7b5"], [5, "7"], [10, "m7"]],
+      summary: {
+        ko: "마이너 ii–V–i 진행의 첫 단추인 {n0}m7b5(하프 디미니쉬) 1·b3·b5·b7 지판 지도입니다.",
+        en: "{n0}m7b5 half-diminished arpeggio (1-b3-b5-b7) — your compass for minor ii–V–i jazz & fusion.",
+        ja: "マイナーii-V-iの要、{n0}m7b5(ハーフディミニッシュ)の1・b3・b5・b7アルペジオ地図です。"
+      },
+      expansion: {
+        ko: "상단 3음({n3}·{n6}·{n10})은 {n3} 마이너 트라이어드이므로 단조 트라이어드 손폼을 그대로 재활용할 수 있습니다.",
+        en: "Notes {n3}-{n6}-{n10} form a {n3} minor triad, letting you reuse simple minor triad grips!",
+        ja: "上3音({n3}・{n6}・{n10})は {n3}マイナートライアドそのものなので簡単に覚えられます。"
+      },
+      tip: {
+        ko: "팁: b5({n6})가 다음 V7 코드의 3음/b9과 반음으로 연결되는 흐름을 눈으로 익히세요.",
+        en: "Tip: Watch how b5 ({n6}) resolves smoothly downward during the V7 bar that follows.",
+        ja: "ヒント: b5({n6}) が次のV7へ滑らかに繋がるポジションを指板上で追いましょう。"
+      }
+    },
+    arp_dim7: {
+      semis: [0, 3, 6, 9],
+      characterSemis: [3, 6, 9],
+      relOffset: 3, relSuffix: "dim7", relType: { ko: "대칭 전위", en: "Symmetry (3F)", ja: "3フレット対称" },
+      chordsSpec: [[0, "dim7"], [1, "m7"], [7, "7"]],
+      progSpec: [[0, "dim7"], [1, "m7"], [7, "7"]],
+      summary: {
+        ko: "단3도(3프렛) 간격 대칭 구조(1·b3·b5·bb7)를 이루는 디미니쉬 7th 경과 아르페지오입니다.",
+        en: "Symmetric diminished 7th arpeggio repeating identically every 3 frets (1-b3-b5-bb7).",
+        ja: "すべて3フレット(短3度)間隔の対称構造を持つディミニッシュ7thアルペジオです。"
+      },
+      expansion: {
+        ko: "어떤 폼이든 3프렛씩 그대로 옆으로 밀어도 같은 구성음이 유지되어 프렛보드 이동에 탁월합니다.",
+        en: "Shift any diminished 7th shape up or down 3 frets repeatedly — all notes stay in the exact same chord!",
+        ja: "どのポジションも3フレットずらすだけで同じ構成音になり、ダイナミックな縦横移動に最適です。"
+      },
+      tip: {
+        ko: "팁: 스윕이나 2-1-2 스트링 스키핑 패턴을 3프렛씩 평행 이동하며 연습해 보세요.",
+        en: "Tip: Slide a compact 4-note dim7 motif up 3 frets at a time for dramatic neoclassical climbs.",
+        ja: "ヒント: 4音のディミニッシュ形をそのまま3フレットずつ平行移動させると劇的です。"
       }
     }
   };
@@ -457,9 +699,9 @@
         ja: "長3度({n4})が明るさの決め手。ソロでも {n0}・{n4}・{n7} を狙うと安定します。"
       },
       tip: {
-        ko: "🎸 팁: 보이싱의 3음({n4})이 깨끗이 울리는지 확인하고, 전주/솔로엔 {n0} 메이저 펜타토닉을 써보세요.",
-        en: "🎸 Tip: Keep the Major 3rd ({n4}) ringing clearly and pair with {n0} Major Pentatonic over this chord.",
-        ja: "🎸 ヒント: 3度({n4})が濁らず鳴っているか確認し、ソロには{n0}メジャーペンタを合わせましょう。"
+        ko: "팁: 보이싱의 3음({n4})이 깨끗이 울리는지 확인하고, 전주/솔로엔 {n0} 메이저 펜타토닉을 써보세요.",
+        en: "Tip: Keep the Major 3rd ({n4}) ringing clearly and pair with {n0} Major Pentatonic over this chord.",
+        ja: "ヒント: 3度({n4})が濁らず鳴っているか確認し、ソロには{n0}メジャーペンタを合わせましょう。"
       }
     },
     minor: {
@@ -484,9 +726,9 @@
         ja: "b3({n3}) が哀愁を生み、平行長調は {n3} メジャーになります。"
       },
       tip: {
-        ko: "🎸 팁: 아르페지오에서 b3({n3}) 음을 살짝 비브라토하면 감정 전달력이 배가됩니다.",
-        en: "🎸 Tip: Lean slightly into b3 ({n3}) when arpeggiating, or solo freely with {n0} Minor Pentatonic.",
-        ja: "🎸 ヒント: アルペジオで b3({n3}) に軽くビブラートをかけると表情が豊かになります。"
+        ko: "팁: 아르페지오에서 b3({n3}) 음을 살짝 비브라토하면 감정 전달력이 배가됩니다.",
+        en: "Tip: Lean slightly into b3 ({n3}) when arpeggiating, or solo freely with {n0} Minor Pentatonic.",
+        ja: "ヒント: アルペジオで b3({n3}) に軽くビブラートをかけると表情が豊かになります。"
       }
     },
     dom7: {
@@ -511,9 +753,9 @@
         ja: "3度({n4})と b7({n10}) の2音（ガイドトーン）だけでもセブンスの響きが成立します。"
       },
       tip: {
-        ko: "🎸 팁: 솔로에서는 {n0} 믹솔리디안이나 {n0} 블루스 스케일로 b3({n3})→3({n4}) 뉘앙스를 섞어 보세요.",
-        en: "🎸 Tip: Mix {n0} Blues and {n0} Mixolydian, bending {n3}(b3) just up into {n4}(3).",
-        ja: "🎸 ヒント: {n0}ブルースやミクソリディアンで b3({n3})→3({n4}) のニュアンスを混ぜましょう。"
+        ko: "팁: 솔로에서는 {n0} 믹솔리디안이나 {n0} 블루스 스케일로 b3({n3})→3({n4}) 뉘앙스를 섞어 보세요.",
+        en: "Tip: Mix {n0} Blues and {n0} Mixolydian, bending {n3}(b3) just up into {n4}(3).",
+        ja: "ヒント: {n0}ブルースやミクソリディアンで b3({n3})→3({n4}) のニュアンスを混ぜましょう。"
       }
     },
     maj7: {
@@ -538,9 +780,9 @@
         ja: "長7度({n11})の柔らかい響きがトライアドに洗練された余韻を加えます。"
       },
       tip: {
-        ko: "🎸 팁: 멜로디 끝음으로 루트 대신 장7도({n11})나 3음({n4})에 멈추면 훨씬 세련되게 들립니다.",
-        en: "🎸 Tip: Try resting phrases on the 7th ({n11}) or 3rd ({n4}) instead of the root for a jazzier feel.",
-        ja: "🎸 ヒント: フレーズの着地点をルートではなく長7度({n11})や3度({n4})にすると都会的に響きます。"
+        ko: "팁: 멜로디 끝음으로 루트 대신 장7도({n11})나 3음({n4})에 멈추면 훨씬 세련되게 들립니다.",
+        en: "Tip: Try resting phrases on the 7th ({n11}) or 3rd ({n4}) instead of the root for a jazzier feel.",
+        ja: "ヒント: フレーズの着地点をルートではなく長7度({n11})や3度({n4})にすると都会的に響きます。"
       }
     },
     min7: {
@@ -565,9 +807,333 @@
         ja: "b3({n3}) と b7({n10}) の組み合わせは {n0} ドリアンやマイナーペンタと相性抜群です。"
       },
       tip: {
-        ko: "🎸 팁: 코드 톤 {n3}(b3)와 {n10}(b7)을 왼손 해머링으로 꾸며 주면 세련된 리듬 기타가 됩니다.",
-        en: "🎸 Tip: Hammer-on onto b3 ({n3}) or b7 ({n10}) inside the chord grip for classic R&B embellishments.",
-        ja: "🎸 ヒント: コードを押さえながら b3({n3}) や b7({n10}) へハンマリングするとR&B風になります。"
+        ko: "팁: 코드 톤 {n3}(b3)와 {n10}(b7)을 왼손 해머링으로 꾸며 주면 세련된 리듬 기타가 됩니다.",
+        en: "Tip: Hammer-on onto b3 ({n3}) or b7 ({n10}) inside the chord grip for classic R&B embellishments.",
+        ja: "ヒント: コードを押さえながら b3({n3}) や b7({n10}) へハンマリングするとR&B風になります。"
+      }
+    },
+    power5: {
+      semis: [0, 7],
+      labelSuffix: "5",
+      characterSemis: [7],
+      soloScales: {
+        ko: ["{n0} 마이너 펜타토닉", "{n0} 믹솔리디안", "{n0} 프리지안"],
+        en: ["{n0} Minor Pentatonic", "{n0} Mixolydian", "{n0} Phrygian"],
+        ja: ["{n0} マイナーペンタ", "{n0} ミクソリディアン", "{n0} フリジアン"]
+      },
+      chordsSpec: [[0, "5"], [5, "5"], [7, "5"], [10, "5"]],
+      progSpec: [[0, "5"], [10, "5"], [5, "5"], [0, "5"]],
+      summary: {
+        ko: "3음 없이 근음({n0})과 완전5도({n7})만으로 이루어져 디스토션에서도 탁하지 않고 묵직한 록·메탈 파워 코드입니다.",
+        en: "No 3rd — just Root ({n0}) and Fifth ({n7}), keeping high-gain rock and punk riffs tight and punchy.",
+        ja: "3度を省いたルート({n0})と5度({n7})のみの構成で、歪ませても濁らないロック・メタル必須コードです。"
+      },
+      expansion: {
+        ko: "장/단조 색채를 가르는 3음이 비어 있어 메이저/마이너 스케일 어디에도 겹쳐 쓰기 좋습니다.",
+        en: "Ambiguous Major/Minor quality lets soloists switch freely between Minor Pentatonic and Major riffs.",
+        ja: "長調・短調の決定音がないため、メジャー/マイナーどちらのソロにも自在に合わせられます。"
+      },
+      tip: {
+        ko: "팁: 검지·약지·소지로 1-5-8 옥타브 폼을 잡으면서 나머지 줄을 검지 배로 깔끔히 뮤트하세요.",
+        en: "Tip: Use the underside of your index finger to cleanly mute unused treble strings during tight strums.",
+        ja: "ヒント: 人差し指の腹で余弦をしっかりミュートするとタイトなリフが刻めます。"
+      }
+    },
+    sus2: {
+      semis: [0, 2, 7],
+      labelSuffix: "sus2",
+      characterSemis: [2],
+      soloScales: {
+        ko: ["{n0} 메이저 펜타토닉", "{n0} 아이오니안", "{n0} 도리안"],
+        en: ["{n0} Major Pentatonic", "{n0} Ionian", "{n0} Dorian"],
+        ja: ["{n0} メジャーペンタ", "{n0} メジャー", "{n0} ドリアン"]
+      },
+      chordsSpec: [[0, "sus2"], [5, ""], [7, "sus4"]],
+      progSpec: [[0, "sus2"], [5, "maj7"], [7, ""]],
+      summary: {
+        ko: "3음 대신 장2도({n2})를 올려 맑고 탁 트인 어쿠스틱·모던 팝의 서정적 여백을 만드는 서스펜디드 코드입니다.",
+        en: "Replaces the 3rd with a shimmering Major 2nd ({n2}), giving open, modern acoustic clarity.",
+        ja: "3度の代わりに長2度({n2})を置き、澄んで開放的な広がりを生むサスペンデッドコードです。"
+      },
+      expansion: {
+        ko: "2음({n2})에서 장3도({n4})나 단3도({n3})로 반음·온음 해머링해 주면 감성적인 아르페지오 꾸밈이 됩니다.",
+        en: "Hammer softly from 2nd ({n2}) up to 3rd ({n4} or {n3}) for expressive acoustic fills.",
+        ja: "2度({n2})から3度({n4}/{n3})へハンマリングすると歌心のあるアルペジオ装飾になります。"
+      },
+      tip: {
+        ko: "팁: {n0}sus2와 일반 메이저/마이너를 번갈아 치면 심심한 스트로크가 즉시 세련돼집니다.",
+        en: "Tip: Alternate briefly between {n0}sus2 and regular {n0} chords to add motion to static bars.",
+        ja: "ヒント: {n0}sus2 と基本コードを交互に弾くだけで伴奏に美しい動きが出ます。"
+      }
+    },
+    sus4: {
+      semis: [0, 5, 7],
+      labelSuffix: "sus4",
+      characterSemis: [5],
+      soloScales: {
+        ko: ["{n0} 믹솔리디안", "{n0} 메이저", "{n0} 도리안"],
+        en: ["{n0} Mixolydian", "{n0} Major", "{n0} Dorian"],
+        ja: ["{n0} ミクソリディアン", "{n0} メジャー", "{n0} ドリアン"]
+      },
+      chordsSpec: [[0, "sus4"], [0, ""], [5, ""]],
+      progSpec: [[0, "sus4"], [0, ""], [5, ""]],
+      summary: {
+        ko: "3음 대신 완전4도({n5})가 걸려 있어 장3도({n4})로 내려앉으며 해결되기를 바라는 부유감 있는 코드입니다.",
+        en: "Substitutes the 3rd with Perfect 4th ({n5}), creating gentle suspended tension eager to resolve to {n4}.",
+        ja: "完全4度({n5})の浮遊感が特徴で、長3度({n4})へ解決することで心地よい終止感を生みます。"
+      },
+      expansion: {
+        ko: "특히 도미넌트 V 코드 자리에서 V7sus4 → V7 패턴은 발라드와 R&B에서 빠지지 않는 클리셰입니다.",
+        en: "In ballads and Neo-Soul, {n0}7sus4 smoothly precedes {n0}7 before landing on the tonic.",
+        ja: "バラードやR&Bでは V7sus4 → V7 の流れが定番の美しいコード連結です。"
+      },
+      tip: {
+        ko: "팁: 4음({n5})을 짚은 새끼·약지를 떼며 {n4}(3음)로 해결하는 오른손·왼손 타이밍을 익혀 보세요.",
+        en: "Tip: Release your pinky from {n5} (4th) right into {n4} (3rd) mid-measure for classic acoustic phrasing.",
+        ja: "ヒント: 小指/薬指を離して {n5}(4度)→{n4}(3度) へ解決させる動きを練習しましょう。"
+      }
+    },
+    add9: {
+      semis: [0, 2, 4, 7],
+      labelSuffix: "add9",
+      characterSemis: [2, 4],
+      soloScales: {
+        ko: ["{n0} 메이저 펜타토닉", "{n0} 아이오니안", "{n0} 리디안"],
+        en: ["{n0} Major Pentatonic", "{n0} Major", "{n0} Lydian"],
+        ja: ["{n0} メジャーペンタ", "{n0} メジャー", "{n0} リディアン"]
+      },
+      chordsSpec: [[0, "add9"], [7, ""], [9, "m7"], [5, "maj7"]],
+      progSpec: [[0, "add9"], [7, ""], [9, "m7"], [5, "add9"]],
+      summary: {
+        ko: "7음 없이 기본 메이저 3화음에 9음({n2})만 얹어 팝·모던 워십·어쿠스틱에서 가장 맑게 반짝이는 화음입니다.",
+        en: "Bright major triad plus a pure 9th ({n2}) without the 7th — a staple in acoustic pop and modern worship.",
+        ja: "7度を入れず長3和音に9度({n2})だけを加えた、現代ポップスで最も透明感のあるコードです。"
+      },
+      expansion: {
+        ko: "메이저 펜타토닉의 2음({n2})이 코드 안에 그대로 들어 있어 아르페지오 반주가 매우 듣기 좋습니다.",
+        en: "Blends seamlessly with {n0} Major Pentatonic arpeggios; keep the 3rd ({n4}) and 9th ({n2}) separated cleanly.",
+        ja: "{n0}メジャーペンタそのままの響きなので、単音アルペジオ弾きと非常に相性が良いです。"
+      },
+      tip: {
+        ko: "팁: 9음({n2})이 3음({n4})과 반음/온음으로 뭉치지 않게 높은 줄에 배치해 울리면 반짝임이 삽니다.",
+        en: "Tip: Let the 9th ({n2}) ring on top strings above the 3rd ({n4}) for wide, ringing chime.",
+        ja: "ヒント: 9度({n2})を高音弦側に配置すると3度とぶつからず美しく響きます。"
+      }
+    },
+    maj6: {
+      semis: [0, 4, 7, 9],
+      labelSuffix: "6",
+      characterSemis: [4, 9],
+      soloScales: {
+        ko: ["{n0} 메이저 펜타토닉", "{n0} 아이오니안", "{n0} 리디안"],
+        en: ["{n0} Major Pentatonic", "{n0} Ionian", "{n0} Lydian"],
+        ja: ["{n0} メジャーペンタ", "{n0} メジャー", "{n0} リディアン"]
+      },
+      chordsSpec: [[0, "6"], [2, "m7"], [7, "7"]],
+      progSpec: [[0, "6"], [9, "m7"], [2, "m7"], [7, "7"]],
+      summary: {
+        ko: "메이저 3화음에 장6도({n9})를 더해 maj7보다 따뜻하고 빈티지한 스윙·보사노바 감성을 냅니다.",
+        en: "Adds warm Major 6th ({n9}) to the triad for vintage swing, bossa nova, and classic tonic stability.",
+        ja: "長3和音に長6度({n9})を加え、maj7よりも温かみのあるジャズ・ボサノバの響きを作ります。"
+      },
+      expansion: {
+        ko: "구성음이 {n9}m7과 동일해, 메이저 멜로디에서 7도({n11})가 부딪힐 때 안정적인 대리 화음으로 씁니다.",
+        en: "Shares the exact notes of {n9}m7 and serves as a rock-solid tonic chord under melody root notes.",
+        ja: "構成音は {n9}m7 と共通。メロディがトニックのルートを伸ばす際の安定した響きとして重宝します。"
+      },
+      tip: {
+        ko: "팁: 4-5-6음 패싱이나 메이저 6th-9th 폼으로 재즈 콤핑을 연습할 때 필수적인 그립입니다.",
+        en: "Tip: Try toggling between {n0}maj7 and {n0}6 across chords in classic jazz ballads.",
+        ja: "ヒント: ジャズバッキングで {n0}maj7 と {n0}6 を行き来すると自然な内声の動きが出ます。"
+      }
+    },
+    min6: {
+      semis: [0, 3, 7, 9],
+      labelSuffix: "m6",
+      characterSemis: [3, 9],
+      soloScales: {
+        ko: ["{n0} 도리안", "{n0} 멜로딕 마이너"],
+        en: ["{n0} Dorian", "{n0} Melodic Minor"],
+        ja: ["{n0} ドリアン", "{n0} メロディックマイナー"]
+      },
+      chordsSpec: [[0, "m6"], [5, "7"], [7, "7"]],
+      progSpec: [[0, "m6"], [5, "7"], [0, "m6"]],
+      summary: {
+        ko: "단3도({n3})와 장6도({n9})의 트라이톤 매력이 공존하는 집시 재즈·도리안 마이너 토닉 코드입니다.",
+        en: "Combines minor 3rd ({n3}) and natural 6th ({n9}) for smoky Django gypsy jazz and cool Dorian minor endings.",
+        ja: "短3度({n3})と長6度({n9})が同居する、ジプシージャズやドリアン定番の粋なマイナーコードです。"
+      },
+      expansion: {
+        ko: "내추럴 마이너의 b6 대신 ♮6({n9})를 써서 도리안과 멜로딕 마이너 스케일과 완벽히 맞물립니다.",
+        en: "Pairs effortlessly with {n0} Dorian or {n0} Melodic Minor lines over minor tonic bars.",
+        ja: "特性音 ♮6({n9}) により {n0}ドリアンやメロディックマイナーと完全に噛み合います。"
+      },
+      tip: {
+        ko: "팁: 마이너 곡 마지막 마디를 m7 대신 {n0}m6로 끝내면 영화 같은 재즈 엔딩이 됩니다.",
+        en: "Tip: End minor songs on {n0}m6 instead of plain {n0}m for a noir jazz cadence.",
+        ja: "ヒント: マイナー曲の締めくくりを {n0}m6 にすると洗練された大人のエンディングになります。"
+      }
+    },
+    dom9: {
+      semis: [0, 2, 4, 7, 10],
+      labelSuffix: "9",
+      characterSemis: [2, 4, 10],
+      soloScales: {
+        ko: ["{n0} 믹솔리디안", "{n0} 블루스", "{n0} 리디안 도미넌트"],
+        en: ["{n0} Mixolydian", "{n0} Blues", "{n0} Lydian Dominant"],
+        ja: ["{n0} ミクソリディアン", "{n0} ブルース", "{n0} リディアンドミナント"]
+      },
+      chordsSpec: [[0, "9"], [5, "9"], [7, "9"]],
+      progSpec: [[0, "9"], [5, "9"], [0, "9"], [7, "9"]],
+      summary: {
+        ko: "도미넌트 7th에 9음({n2})을 더해 제임스 브라운 펑크·블루스 리듬에서 빠지지 않는 탄력 있는 코드입니다.",
+        en: "Dominant 7th enriched with bright 9th ({n2}) — the quintessential James Brown funk and blues rhythm chord.",
+        ja: "ドミナント7thに9度({n2})を加えた、ファンクカッティングやブルースに不可欠な弾力ある響きです。"
+      },
+      expansion: {
+        ko: "5번줄 루트 {n0}9 폼을 반 프렛 아래에서 슬라이드해 올리면 전형적인 16비트 펑크 리프가 됩니다.",
+        en: "Slide your 5th-string {n0}9 grip up from one fret below for instant funk percussive rhythm.",
+        ja: "5弦ルートの9thフォームを半音下からスライドさせると定番のファンクカッティングになります。"
+      },
+      tip: {
+        ko: "팁: 왼손 힘을 살짝 풀어 1~4번줄 스타카토 커팅으로 쳐야 9th 코드의 찰진 맛이 살아납니다.",
+        en: "Tip: Relax left-hand grip slightly between strums for snappy staccato funk chops.",
+        ja: "ヒント: 押弦を軽く離すミュートを交えて1〜4弦中心にカッティングしましょう。"
+      }
+    },
+    min9: {
+      semis: [0, 2, 3, 7, 10],
+      labelSuffix: "m9",
+      characterSemis: [2, 3, 10],
+      soloScales: {
+        ko: ["{n0} 도리안", "{n0} 내추럴 마이너", "{n0} 마이너 펜타토닉"],
+        en: ["{n0} Dorian", "{n0} Natural Minor", "{n0} Minor Pentatonic"],
+        ja: ["{n0} ドリアン", "{n0} ナチュラルマイナー", "{n0} マイナーペンタ"]
+      },
+      chordsSpec: [[0, "m9"], [5, "13"], [8, "maj7"]],
+      progSpec: [[0, "m9"], [5, "7"], [10, "maj9"]],
+      summary: {
+        ko: "m7 위에 9음({n2})을 얹어 네오소울·Lo-Fi·R&B·모던 재즈에서 가장 감각적으로 쓰이는 풍성한 화음입니다.",
+        en: "Lush minor 7th stacked with 9th ({n2}) — the heartbeat of Neo-Soul, Lo-Fi, and modern R&B guitar.",
+        ja: "m7に艶やかな9度({n2})を乗せた、ネオソウル・Lo-Fi・モダンR&Bを象徴する洗練されたコードです。"
+      },
+      expansion: {
+        ko: "상단 b3({n3})–5({n7})–b7({n10})–9({n2})는 사실상 {n3}maj7 코드와 겹쳐 세련된 솔로 라인과 이어집니다.",
+        en: "Top four tones ({n3}-{n7}-{n10}-{n2}) form a {n3}maj7 chord inside {n0}m9 — great for neo-soul double-stops.",
+        ja: "上部構造がそのまま {n3}maj7 になるため、{n3}maj7 アルペジオで美しいソロが弾けます。"
+      },
+      tip: {
+        ko: "팁: 9음({n2})과 b3({n3})의 온음/반음 가까운 울림이 돋보이게 피킹보다 핑거링·엄지 뮤트로 울려 보세요.",
+        en: "Tip: Pluck softly with fingers or thumb to savor the silky 9th ({n2}) sitting just under b3 ({n3}).",
+        ja: "ヒント: 9度とb3の豊かな倍音を引き出すため、指弾きで優しく鳴らすのがおすすめです。"
+      }
+    },
+    maj9: {
+      semis: [0, 2, 4, 7, 11],
+      labelSuffix: "maj9",
+      characterSemis: [2, 4, 11],
+      soloScales: {
+        ko: ["{n0} 아이오니안", "{n0} 리디안", "{n0} 메이저 펜타토닉"],
+        en: ["{n0} Major (Ionian)", "{n0} Lydian", "{n0} Major Pentatonic"],
+        ja: ["{n0} メジャー", "{n0} リディアン", "{n0} メジャーペンタ"]
+      },
+      chordsSpec: [[0, "maj9"], [2, "m9"], [7, "7"]],
+      progSpec: [[2, "m9"], [7, "7"], [0, "maj9"]],
+      summary: {
+        ko: "장7도({n11})의 포근함에 9음({n2})의 투명한 반짝임을 더한 시티팝·재즈·보사노바 대표 텐션 코드입니다.",
+        en: "Pairs lush Major 7th ({n11}) with bright 9th ({n2}) for dreamy City-Pop, bossa nova, and fusion pads.",
+        ja: "maj7の柔らかさに9度({n2})の透明感を加えた、シティポップやボサノバの代表的テンションコードです。"
+      },
+      expansion: {
+        ko: "9음({n2})·장3도({n4})·5도({n7})·장7도({n11})가 사실상 {n4}m7(iii7) 아르페지오가 되어 서정적 라인을 만듭니다.",
+        en: "The upper notes ({n4}-{n7}-{n11}-{n2}) equal {n4}m7, giving effortless melodic arpeggios.",
+        ja: "上4音は {n4}m7 と同じ構成音になるため、優雅なアルペジオが簡単に組み立てられます。"
+      },
+      tip: {
+        ko: "팁: 1-3-7-9 4음만 부드럽게 아르페지오해도 5도 없이 맑고 도시적인 톤이 완성됩니다.",
+        en: "Tip: Arpeggiate 1–3–7–9 softly to get clear city-pop shimmer without muddy low frequencies.",
+        ja: "ヒント: 5度を省いた1-3-7-9のアルペジオにすると濁りのない都会的な響きになります。"
+      }
+    },
+    dom7sharp9: {
+      semis: [0, 3, 4, 7, 10],
+      labelSuffix: "7#9",
+      characterSemis: [3, 4, 10],
+      soloScales: {
+        ko: ["{n0} 얼터드", "{n0} 블루스", "{n0} 마이너 펜타토닉"],
+        en: ["{n0} Altered", "{n0} Blues", "{n0} Minor Pentatonic"],
+        ja: ["{n0} オルタード", "{n0} ブルース", "{n0} マイナーペンタ"]
+      },
+      chordsSpec: [[0, "7#9"], [5, "9"], [7, "9"]],
+      progSpec: [[0, "7#9"], [5, "9"], [0, "7#9"]],
+      summary: {
+        ko: "지미 헨드릭스(Purple Haze)와 스티브 레이 본의 상징으로, 장3도({n4}) 위에 #9({n3}·b3)이 동시에 부딪히는 강렬한 코드입니다.",
+        en: "The iconic Hendrix chord combining Major 3rd ({n4}) underneath an edgy raised #9 ({n3}) blues bite.",
+        ja: "ジミ・ヘンドリックスで有名な、長3度({n4})の上に鋭い #9({n3}) が重なる攻撃的ブルースロックコードです。"
+      },
+      expansion: {
+        ko: "코드 자체에 장3도({n4})와 단3도({n3})가 공존하므로 마이너 펜타토닉 솔로를 마음껏 얹을 수 있습니다.",
+        en: "Because it already carries the #9 ({n3}), full {n0} Minor Pentatonic and Blues licks roar right on top.",
+        ja: "#9({n3}) を含むため、そのまま {n0}マイナーペンタやブルーススケールが力強く乗ります。"
+      },
+      tip: {
+        ko: "팁: 높은 #9음({n3})이 가장 먼저 귓가에 꽂히도록 업스트로크나 강세를 실어 쳐 보세요.",
+        en: "Tip: Accent the top #9 string cleanly with a sharp upstroke or staccato jab.",
+        ja: "ヒント: 最高音側の #9({n3}) が際立つよう歯切れよくピッキングしましょう。"
+      }
+    },
+    m7b5: {
+      semis: [0, 3, 6, 10],
+      labelSuffix: "m7b5",
+      characterSemis: [6, 10],
+      soloScales: {
+        ko: ["{n0} 로크리안", "{n0} 아르페지오 m7b5"],
+        en: ["{n0} Locrian", "{n0} m7b5 Arpeggio"],
+        ja: ["{n0} ロクリアン", "{n0} m7b5 アルペジオ"]
+      },
+      chordsSpec: [[0, "m7b5"], [5, "7"], [10, "m7"]],
+      progSpec: [[0, "m7b5"], [5, "7"], [10, "m7"]],
+      summary: {
+        ko: "완전5도를 반음 내린 b5({n6})가 쓸쓸하고 신비로운 긴장을 만들어, 단조 ii–V–i 진행의 첫 코드로 필수적입니다.",
+        en: "Half-diminished chord (1-b3-b5-b7) delivering poignant tension as the ii chord in minor ii–V–i cadences.",
+        ja: "減5度(b5・{n6})が切ない緊張感を生み、マイナー ii-V-i 進行の起点となるハーフディミニッシュです。"
+      },
+      expansion: {
+        ko: "보사노바·발라드·재즈 스탠다드에서 마이너 키 해결을 예고하는 가장 우아한 다리 역할을 합니다.",
+        en: "Bossa nova and jazz ballads rely on {n0}m7b5 → {n5}7 to pivot dramatically into minor keys.",
+        ja: "ボサノバやジャズバラードでマイナーへの転調や終止を予告する上品な橋渡しコードです。"
+      },
+      tip: {
+        ko: "팁: 다음 코드({n5}7)로 넘어갈 때 5번/6번줄 루트를 밟고 2~4번줄 내성 변화만 최소화해 보세요.",
+        en: "Tip: Move smoothly from {n0}m7b5 to {n5}7♭9 with minimal finger motion in the upper strings.",
+        ja: "ヒント: 次の {n5}7 コードへ上声部の指使いを最小限に動かして繋ぐ練習が効果的です。"
+      }
+    },
+    dim7: {
+      semis: [0, 3, 6, 9],
+      labelSuffix: "dim7",
+      characterSemis: [6, 9],
+      soloScales: {
+        ko: ["{n0} 디미니쉬 아르페지오", "{n11} 하모닉 마이너"],
+        en: ["{n0} dim7 Arpeggio", "{n11} Harmonic Minor"],
+        ja: ["{n0} dim7 アルペジオ", "{n11} ハーモニックマイナー"]
+      },
+      chordsSpec: [[0, "dim7"], [1, "m7"], [11, "7"]],
+      progSpec: [[0, ""], [0, "dim7"], [2, "m7"]],
+      summary: {
+        ko: "4음이 모두 단3도(3프렛) 등간격으로 쌓여 반음 위/아래 코드 사이를 극적으로 연결해 주는 경과 화음입니다.",
+        en: "Symmetric stack of minor 3rds (1-b3-b5-bb7) used as a dramatic chromatic passing chord.",
+        ja: "すべての構成音が短3度(3フレット)間隔で並んだ、劇的な半音パッシングに使う対称コードです。"
+      },
+      expansion: {
+        ko: "예를 들어 C → C#dim7 → Dm7처럼 베이스가 반음씩 오를 때 드라마틱한 시네마틱 연결감을 줍니다.",
+        en: "Slip {n0}dim7 between I and ii (or IV and #iv° → V) to lift bass motion smoothly upward.",
+        ja: "C → C#dim7 → Dm7 のようにベースを半音上昇させる繋ぎに使うと一気にドラマチックになります。"
+      },
+      tip: {
+        ko: "팁: 잡은 그립 그대로 3프렛씩 위로 옮겨 쳐 보면 4개 구성음 순서만 바뀐 똑같은 코드가 울립니다.",
+        en: "Tip: Slide any dim7 grip up 3 frets repeatedly — all inversions stay harmonic.",
+        ja: "ヒント: フォームを変えずに3フレットずつ上げ下げすると同じコードの転回形になります。"
       }
     }
   };

@@ -3,13 +3,13 @@
 A powerful, ultra low-latency fretboard **scale guide, rhythm game & ergonomic fingering trainer** in the browser and desktop that **listens to your real electric & bass guitar** in real-time.
 
 [![Live Web App](https://img.shields.io/badge/Live%20Web%20App-Try%20Without%20Install-38bdf8?style=flat&logo=googlechrome&logoColor=white)](https://manofkimchi08.github.io/guitar-scale-tuner/)
-[![Release](https://img.shields.io/badge/Release-v2.6.0-blue.svg)](https://github.com/ManofKimchi08/guitar-scale-tuner/releases)
+[![Release](https://img.shields.io/badge/Release-v2.7.0-blue.svg)](https://github.com/ManofKimchi08/guitar-scale-tuner/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Web%20%7C%20Windows-brightgreen.svg)](https://manofkimchi08.github.io/guitar-scale-tuner/)
 
 > 🌐 **Live Web App (No Install)**: **[https://manofkimchi08.github.io/guitar-scale-tuner/](https://manofkimchi08.github.io/guitar-scale-tuner/)**  
 > 🗣️ **Language / 언어 / 言語**: **[🇺🇸 English](README.md)** | **[🇰🇷 한국어 전문 (Korean)](README.ko.md)** | **[🇯🇵 日本語全文 (Japanese)](README.ja.md)**  
-> 🔽 **In-Page Quick Jump**: [🇺🇸 English](#-key-features-v260) · [🇰🇷 한국어 설명](#-한국어-설명-korean-overview) · [🇯🇵 日本語説明](#-日本語説明-japanese-overview) · [🔒 Security](SECURITY.md)
+> 🔽 **In-Page Quick Jump**: [🇺🇸 English](#-key-features-v270) · [🇰🇷 한국어 설명](#-한국어-설명-korean-overview) · [🇯🇵 日本語説明](#-日本語説明-japanese-overview) · [🔒 Security](SECURITY.md)
 
 ---
 
@@ -33,9 +33,15 @@ A powerful, ultra low-latency fretboard **scale guide, rhythm game & ergonomic f
 
 ---
 
-## 🌟 Key Features (v2.6.0)
+## 🌟 Key Features (v2.7.0)
 
-### 0-D. 🎓 Live Music Theory Coach (Translucent Callout + Deep-Dive Drawer) & Compact Studio ASIO Inspector (New in v2.6.0)
+### 0-E. 🎸 24-Fret 1:1 mm Luthier 3D Strat/Acoustic Engine, Multi-Angle Chrome Tuners, X-Ray Hand, VST3 Amp Rack & Monochrome Studio UI (New in v2.7.0)
+- **24-Fret WebGL2 3D Guitar Engine (`src/fretboard_3d_gl.js`)**: Rebuilt with 1:1 millimeter luthier proportions (`SCALE_MM = 648.0`) for both **Stratocaster** (`electric`) and **OM Venetian-Cutaway** (`acoustic`) bodies across **24 frets** (`Box 5` `17–24F`, `FACGCE` tuning, `0–12F` 3D capo, 4-string bass mode), featuring a CAD-calibrated Strat headstock and multi-angle 3D sealed die-cast chrome tuning machines (`_buildTuningMachine3D` + studio reflection shader).
+- **Depth-Prepass Single-Layer 3D X-Ray Hand & High-Contrast Maple Glow**: Adds smooth translucent hand opacity (`0%–100%`, default `60%`, quick-cycle `#btnHandOpacity` + `#handOpacitySlider`), pressed fret/string badges (`4D`, `6E`), and high-contrast Electric Royal-Blue active string glow on **Maple** fretboards.
+- **Guitar Rig 7 & AmpliTube 5 VST3 Amp Rack Hosting (`vst_host.py` · `pedalboard==0.9.26`)**: Split Signal Chain keeps pitch detection on Clean DI while routing Wet tone to monitoring/recording via the `#vstAmpPopover` rack UI, plus seamless coexistence with standalone amp apps.
+- **Monochrome Studio UI & Expanded Content Pack (`src/content_pack.js`)**: Single-row `48px` topbar, floating stage bar, bottom harmony & live theory dock, 4-tab studio drawer, **22 scales/modes/arpeggios**, **17+ chord types**, **13 backing jam progressions**, **16 signature licks**, and **10-min daily routines**.
+
+### 0-D. 🎓 Live Music Theory Coach (Translucent Callout + Deep-Dive Drawer) & Compact Studio ASIO Inspector (v2.6.0)
 - **Live Music Theory Coach (`src/theory.js` · Ribbon + Translucent Callout + Deep-Dive Drawer)**: Covers **12 keys × 11 scales × 5 chord types × CAGED voicings** across **`ko / en / ja`** with zero dynamic `innerHTML`. Shows a compact scale-degree ribbon directly below the fretboard with an interactive deep-dive drawer (clickable degree pills, **pure SVG 12-key mini piano**, harmonic context, and tension meter).
 - **Semi-Transparent Fretboard Callout (`rgba(11, 15, 24, 0.42)` + `blur(2.5px)`)**: Toggleable floating callout card (`💬 말풍선 ON/OFF`) anchored to the active/hovered fret with crisp `text-shadow` contrast so fretboard strings, frets, and scale dots stay visible underneath across both dark (`Carbon`) and light (`Maple`) necks.
 - **Compact Studio Inspector ASIO Popover (`420px`)**: Replaces nested diagnostic boxes with clean hairline Key-Value status rows (`오디오 인터페이스`, `로컬 브릿지 서버`, `웹 지판 연동`), collapsible driver download & domain safety rows (`드라이버 다운로드 · 보안 안내 ▾`) when connected, and full preservation of external link tamper protection (`guardVerifiedExternalLinks()`).
@@ -110,7 +116,12 @@ A powerful, ultra low-latency fretboard **scale guide, rhythm game & ergonomic f
 
 > 📄 **전체 한국어 문서는 [README.ko.md](README.ko.md)에서도 보실 수 있습니다.**
 
-**Scales, heard. (Guitar Scale Tuner v2.6.0)** 는 실제 일렉트릭 기타와 베이스 기타 소리를 실시간으로 인식하는 초저지연 **3D 지판 스케일 가이드, 실시간 음악 이론 코치, IK 아치 교정형 3D 왼손 운지 코치 & 리듬 게임 트레이너**입니다.
+**Scales, heard. (Guitar Scale Tuner v2.7.0)** 는 실제 일렉트릭 기타와 베이스 기타 소리를 실시간으로 인식하는 초저지연 **24프렛 WebGL2 3D 지판 스케일 가이드, 실시간 음악 이론 코치, X-Ray 3D 왼손 운지 코치, VST3 앰프 랙 & 리듬 게임 트레이너**입니다.
+
+### ✨ v2.7.0 핵심 업데이트
+1. **🎸 24프렛 1:1 mm 루시어 3D 스트랫/어쿠스틱 엔진 & 다각도 크롬 헤드머신**: `src/fretboard_3d_gl.js` 기반으로 24프렛 스트랫/OM 어쿠스틱 3D 모델, CAD 스트랫 헤드스톡, 다각도 3D 실드 다이캐스트 크롬 헤드머신과 스테이지 바디 스위처를 제공합니다.
+2. **🖐️ X-Ray 3D 손 투명도(`0%~100%`) & 메이플 지판 고대비 줄 발광**: Depth-prepass 단일 레이어 반투명 손(기본 `60%`)과 빠른 순환 버튼/슬라이더, 메이플 지판용 일렉트릭 로열 블루 줄 강조색을 추가했습니다.
+3. **🎛️ VST3 앰프 랙(Guitar Rig 7 / AmpliTube 5) & 모노크롬 스튜디오 UI + 콘텐츠 팩**: `vst_host.py` Split Signal Chain 연동, `48px` 단일 탑바·4탭 스튜디오 드로어, 22종 스케일/모드/아르페지오, 17+ 코드, 13종 잼 진행, 16종 릭, 10분 루틴을 탑재했습니다.
 
 ### ✨ v2.6.0 핵심 업데이트
 1. **🎓 실시간 음악 이론 코치(반투명 말풍선 + 심화 드로어)**: `src/theory.js` 기반으로 12키 × 11스케일 × 5코드 × CAGED 보이싱(`ko/en/ja`)을 지판 하단 리본, **12건반 미니 피아노 SVG** 심화 드로어, 그리고 지판·스케일 노트가 그대로 비쳐 보이는 **반투명 말풍선 토글**(`rgba(11, 15, 24, 0.42)` + `blur(2.5px)`)로 제공합니다.
@@ -198,7 +209,7 @@ A powerful, ultra low-latency fretboard **scale guide, rhythm game & ergonomic f
 3. **Optional Hybrid ASIO Bridge Mode**: Selecting **`⚡ ASIO`** in the top bar automatically probes for the local ASIO bridge (`ws://127.0.0.1:8765`). If not installed yet, a compact Smart ASIO Diagnostic Dock opens right below the selector so you can either download the helper `.exe` for ultra-low-latency polyphonic detection or switch right back to your browser microphone with one click.
 
 ### Option A: Windows One-Click Executable
-1. Download and extract the latest release archive (`GuitarScaleTuner-v2.6.0-windows-x64.zip`) from [Releases](https://github.com/ManofKimchi08/guitar-scale-tuner/releases), verify `SHA256SUMS.txt`, or clone the repository.
+1. Download and extract the latest release archive (`GuitarScaleTuner-v2.7.0-windows-x64.zip`) from [Releases](https://github.com/ManofKimchi08/guitar-scale-tuner/releases), verify `SHA256SUMS.txt`, or clone the repository.
 2. Double-click **`GuitarScaleTuner.exe`** (or `Run_GuitarScaleTuner.bat`) in the root folder. No Python installation required!
 
 ### Option B: Run from Source
@@ -219,4 +230,4 @@ python GuitarScaleTuner.py
 
 ## 📄 License
 
-Distributed under the [MIT](LICENSE) License. Free to use, modify, and distribute for personal and commercial projects.
+Distributed under the [MIT](LICENSE) License. Free to use, modify, and distribute for personal and commercial projects. Third-party notices are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

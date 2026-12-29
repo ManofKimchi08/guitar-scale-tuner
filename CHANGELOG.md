@@ -4,6 +4,31 @@
 
 ---
 
+## 🎸 [v2.7.0] - 24프렛 1:1 mm 루시어 3D 스트랫/어쿠스틱 엔진, 다각도 3D 크롬 헤드머신, X-Ray 손 투명도, VST3 앰프 랙 & 모노크롬 스튜디오 UI (2026-12-29)
+
+### 📌 개요
+실제 기타 제작 도면(`SCALE_MM = 648.0`)을 1:1 밀리미터 비례로 옮긴 **24프렛 WebGL2 3D 스트랫/OM 어쿠스틱 기타 엔진**, CAD 교정형 스트랫 헤드스톡 및 **다각도 3D 실드 다이캐스트 크롬 헤드머신**, 프렛 가시성을 극대화한 **X-Ray 단일 레이어 반투명 손 (`0%~100%`)**, **Guitar Rig 7 / AmpliTube 5 VST3 앰프 랙 호스팅**, 그리고 **모노크롬 스튜디오 UI 리팩토링 & 콘텐츠 팩 확장**을 통합한 메이저 업데이트입니다.
+
+### 📸 주요 화면 미리보기
+| 🎸 24프렛 3D 스트랫, 다각도 크롬 헤드머신 & X-Ray 손 |
+| :---: |
+| ![24-Fret 3D Stratocaster with Chrome Tuners and X-Ray Hand](docs/screenshots/screenshot_main.png) |
+
+### 🛠️ 주요 변경사항
+* **🎸 1:1 mm 루시어 블루프린트 24프렛 WebGL2 3D 엔진 (`src/fretboard_3d_gl.js`)**:
+  - `Stratocaster` (`electric`) 및 `OM Venetian-Cutaway` (`acoustic`) 3D 바디를 **24프렛**(`Box 5` `17~24F`, `FACGCE` 튜닝, `0..12F` 3D 카포 바, 4현 베이스 모드)으로 확장하고 스테이지/설정 바디 스위처(`#stageBodyCapsule` / `#guitarBodyField`)를 추가했습니다.
+  - CAD 비례 기반 스트랫 헤드스톡(`+16.6°` 직선 테이퍼, `R = 26.2 mm` 원형 볼, `C1` 연속 CNC 스쿠프, 월넛 트러스로드 플러그, `1e/2B` 스트링 트리)과 다각도 3D 크롬 실드 다이캐스트 헤드머신(`_buildTuningMachine3D` + 스튜디오 반사 크롬 셰이더 `isChromeHw`)을 새로 모델링했습니다.
+* **🖐️ Depth-Prepass 단일 레이어 3D X-Ray 손 투명도 & 메이플 지판 줄 발광 보정 (`src/fretboard_3d_gl.js`, `index.html`, `src/style.css`, `src/main.js`, `src/i18n.js`)**:
+  - Premultiplied WebGL2 depth-prepass 렌더링으로 손가락 겹침 아티팩트 없는 반투명 X-Ray 손(`0%~100%`, 기본 `60%`)을 구현하고, 상단 빠른 순환 버튼(`#btnHandOpacity`)과 슬라이더(`#handOpacitySlider`), 눌린 프렛/줄 뱃지(`4D`, `6E`)를 추가했습니다.
+  - 밝은 **메이플(Maple)** 지판 모드에서 활성 줄 강조색을 고대비 **일렉트릭 로열 블루** + 코발트 아우라 시스로 전환했습니다.
+* **🎛️ Guitar Rig 7 & AmpliTube 5 VST3 앰프 랙 호스팅 (`vst_host.py`, `asio_server.py`, `GuitarScaleTuner.py`, `requirements.txt`, `THIRD_PARTY_NOTICES.md`)**:
+  - `pedalboard==0.9.26` 기반 Split Signal Chain(피치 검출은 Clean DI, 모니터링/녹음은 Wet 선택 가능)과 메인 스레드 JUCE GUI 펌프, `#vstAmpTopBtn` / `#vstAmpPopover` 랙 UI, 외부 스탠드얼론 앰프 공존 모드를 추가했습니다.
+* **🎨 모노크롬 스튜디오 UI 리팩토링 & 콘텐츠 팩 확장 (`index.html`, `src/style.css`, `src/main.js`, `src/theory.js`, `src/content_pack.js`)**:
+  - 단일 행 `48px` 탑바, 플로팅 스테이지 오버레이 바(`#fbViewBar`), 하단 하모니·실시간 이론 도크(`#harmonyConsoleShell`), 4탭 제로 스크롤 스튜디오 드로어(`#sideDrawer`)로 UI를 정비했습니다.
+  - **22종 스케일/모드/아르페지오**, **17+ 코드 타입 & CAGED/트라이어드 보이싱**, **13종 백킹 잼 진행**, **16종 시그니처 릭(3D 데모 & 따라 치기)**, **10분 일일 루틴 코스**를 탑재했습니다.
+
+---
+
 ## 🔒 [v2.5.2] - 외부 링크 변조 차단 가드, CSP·HTTP/WebSocket 보안 강화 & GitHub Actions 클라우드 자동 릴리즈/SLSA 출처 증명 (2026-11-20)
 
 ### 📌 개요

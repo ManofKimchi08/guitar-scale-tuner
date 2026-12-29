@@ -154,10 +154,37 @@ def check_theory_js() -> None:
     ok("src/theory.js passed URL, dynamic code, and zero-innerHTML checks")
 
 
+def check_content_pack_js() -> None:
+    cp_path = REPO_ROOT / "src" / "content_pack.js"
+    if not cp_path.exists():
+        fail("Missing src/content_pack.js")
+        return
+    text = cp_path.read_text(encoding="utf-8")
+    check_allowed_urls(cp_path, text)
+    for forbidden in ("eval(", "new Function(", "document.write(", ".innerHTML"):
+        if forbidden in text:
+            fail(f"Forbidden pattern `{forbidden}` found in src/content_pack.js")
+    ok("src/content_pack.js passed URL, dynamic code, and zero-innerHTML checks")
+
+
+def check_fretboard_3d_gl_js() -> None:
+    gl_path = REPO_ROOT / "src" / "fretboard_3d_gl.js"
+    if not gl_path.exists():
+        fail("Missing src/fretboard_3d_gl.js")
+        return
+    text = gl_path.read_text(encoding="utf-8")
+    check_allowed_urls(gl_path, text)
+    for forbidden in ("eval(", "new Function(", "document.write(", ".innerHTML"):
+        if forbidden in text:
+            fail(f"Forbidden pattern `{forbidden}` found in src/fretboard_3d_gl.js")
+    ok("src/fretboard_3d_gl.js passed URL, dynamic code, and zero-innerHTML checks")
+
+
 def check_python_backend() -> None:
     py_files = [
         REPO_ROOT / "GuitarScaleTuner.py",
         REPO_ROOT / "asio_server.py",
+        REPO_ROOT / "vst_host.py",
         REPO_ROOT / "run_https_server.py",
         REPO_ROOT / "build_exe.py",
         pathlib.Path(__file__).resolve(),
@@ -201,6 +228,8 @@ def main() -> int:
     check_index_html()
     check_main_js()
     check_theory_js()
+    check_content_pack_js()
+    check_fretboard_3d_gl_js()
     check_python_backend()
     check_pinned_requirements()
     if failures:

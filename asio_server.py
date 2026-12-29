@@ -9,8 +9,12 @@ import numpy as np
 import sounddevice as sd
 import websockets
 import os
+import time
 import wave
 import datetime
+import threading
+
+from vst_host import VSTHostManager
 
 def get_recordings_dir():
     """Returns safe persistent directory for audio recordings."""
@@ -60,6 +64,7 @@ def get_audio_input_devices():
                 "api": api_name,
                 "is_asio": is_asio,
                 "channels": d['max_input_channels'],
+                "max_output_channels": int(d['max_output_channels']),
                 "default_sr": int(d['default_samplerate'])
             })
     return result
@@ -212,16 +217,28 @@ def get_hanning_window(n):
         _window_cache[n] = np.hanning(n)
     return _window_cache[n]
 
-def _save_wav_sync(fname, chunks, sr):
+def _save_wav_sync(fname, chunks, sr, num_channels=1):
     """Synchronously concatenates audio chunks and writes 16-bit PCM WAV file (run via asyncio.to_thread)."""
-    all_pcm = np.concatenate(chunks)
+    all_pcm = np.concatenate(chunks, axis=0)
+    if num_channels == 2:
+        if all_pcm.ndim == 1:
+            all_pcm = np.column_stack((all_pcm, all_pcm))
+        elif all_pcm.shape[1] > 2:
+            all_pcm = all_pcm[:, :2]
+        n_frames = all_pcm.shape[0]
+        ch = 2
+    else:
+        if all_pcm.ndim > 1:
+            all_pcm = all_pcm[:, 0]
+        n_frames = len(all_pcm)
+        ch = 1
     int16_pcm = np.int16(np.clip(all_pcm, -1.0, 1.0) * 32767)
     with wave.open(fname, "wb") as wf:
-        wf.setnchannels(1)
+        wf.setnchannels(ch)
         wf.setsampwidth(2)
         wf.setframerate(sr)
         wf.writeframes(int16_pcm.tobytes())
-    return round(len(all_pcm) / sr, 1)
+    return round(n_frames / sr, 1)
 
 def detect_pitches_nnls(audio_chunk, sr, A, AtA, idx_min, idx_max, ref_pitch=440.0, sens_threshold=0.012, f0_yin=-1.0, conf_yin=0.0):
     """Detects polyphonic pitches using NNLS with harmonic pruning and YIN reconciliation, and extracts 12D Chroma."""
@@ -346,11 +363,13 @@ def detect_pitches_nnls(audio_chunk, sr, A, AtA, idx_min, idx_max, ref_pitch=440
 
 MAX_RECORDING_CHUNKS = 180000  # ~30 minutes safety cap at 48kHz / 512 blocksize
 
-async def audio_broadcaster(device_idx, host, port, sample_rate, buffer_size, sens_thr):
+async def audio_broadcaster(device_idx, host, port, sample_rate, buffer_size, sens_thr, vst_manager=None):
     """Captures audio from ASIO device and broadcasts detected pitches over WebSockets."""
     connected_clients = set()
     audio_queue = asyncio.Queue(maxsize=3)
     loop = asyncio.get_running_loop()
+    if vst_manager is None:
+        vst_manager = VSTHostManager()
     
     input_devs = get_audio_input_devices()
     current_device_id = device_idx
@@ -370,30 +389,138 @@ async def audio_broadcaster(device_idx, host, port, sample_rate, buffer_size, se
     ref_pitch_val = 440.0
     is_asio_recording = False
     recorded_audio_chunks = []
+    recorded_wet_chunks = []
 
-    def push_audio(chunk):
-        nonlocal is_asio_recording, recorded_audio_chunks
-        if is_asio_recording and len(recorded_audio_chunks) < MAX_RECORDING_CHUNKS:
-            recorded_audio_chunks.append(chunk.copy())
+    amp_mode = "off"           # "off" | "vst3" | "external"
+    input_channel_idx = 0      # 0-based input channel index
+    asio_block_size = 128      # 64 | 128 | 256 | 512
+    rec_source = "both"        # "both" | "wet" | "di"
+
+    PITCH_HOP_SAMPLES = 512
+    pitch_accum = np.zeros(PITCH_HOP_SAMPLES, dtype=np.float32)
+    pitch_accum_pos = 0
+    actual_stream_sr = float(sample_rate)
+    last_status_warn_t = 0.0
+
+    def get_current_hw_caps():
+        try:
+            dev = sd.query_devices(current_device_id)
+            return int(dev.get("max_input_channels", 2)), int(dev.get("max_output_channels", 0))
+        except Exception:
+            return 2, 0
+
+    def get_vst_payload():
+        max_in_ch, max_out_ch = get_current_hw_caps()
+        return json.dumps(
+            vst_manager.get_state_dict(
+                amp_mode=amp_mode,
+                in_ch=input_channel_idx,
+                block_size=asio_block_size,
+                rec_source=rec_source,
+                max_in_channels=max_in_ch,
+                max_out_channels=max_out_ch,
+            )
+        )
+
+    async def broadcast_vst_state():
+        if not connected_clients:
+            return
+        payload = get_vst_payload()
+        await asyncio.gather(
+            *[asyncio.wait_for(c.send(payload), timeout=0.5) for c in list(connected_clients)],
+            return_exceptions=True,
+        )
+
+    def _on_vst_state_change():
+        try:
+            if not loop.is_closed():
+                loop.call_soon_threadsafe(lambda: asyncio.create_task(broadcast_vst_state()))
+        except Exception:
+            pass
+
+    vst_manager._on_state_change = _on_vst_state_change
+
+    def push_audio(di_chunk, wet_chunk=None):
+        nonlocal is_asio_recording, recorded_audio_chunks, recorded_wet_chunks, pitch_accum, pitch_accum_pos
+        max_chunks = MAX_RECORDING_CHUNKS * max(1, (512 // max(64, len(di_chunk))))
+        if is_asio_recording and len(recorded_audio_chunks) < max_chunks:
+            recorded_audio_chunks.append(di_chunk.copy())
+            if wet_chunk is not None:
+                recorded_wet_chunks.append(wet_chunk.copy())
+
+        n = len(di_chunk)
+        if n >= PITCH_HOP_SAMPLES:
+            pitch_chunk = di_chunk[-PITCH_HOP_SAMPLES:].copy()
+        else:
+            remain = PITCH_HOP_SAMPLES - pitch_accum_pos
+            if n < remain:
+                pitch_accum[pitch_accum_pos:pitch_accum_pos + n] = di_chunk
+                pitch_accum_pos += n
+                return
+            else:
+                pitch_accum[pitch_accum_pos:] = di_chunk[:remain]
+                pitch_chunk = pitch_accum.copy()
+                leftover = n - remain
+                pitch_accum_pos = leftover
+                if leftover > 0:
+                    pitch_accum[:leftover] = di_chunk[remain:]
+
         if audio_queue.full():
             try:
                 audio_queue.get_nowait() # Drop oldest frame to eliminate latency drift
             except Exception:
                 pass
         try:
-            audio_queue.put_nowait(chunk)
+            audio_queue.put_nowait(pitch_chunk)
         except Exception:
             pass
 
     def sd_callback(indata, outdata, frames, time_info, status):
+        nonlocal last_status_warn_t
         if status:
-            logger.warning(f"SoundDevice status warning: {status}")
-        chunk = indata[:, 0].copy() if indata.ndim > 1 else indata.copy()
-        loop.call_soon_threadsafe(push_audio, chunk)
-        if monitor_enabled:
-            outdata[:] = indata * monitor_volume
+            now_t = time.monotonic()
+            if now_t - last_status_warn_t >= 5.0:
+                last_status_warn_t = now_t
+                logger.warning(f"SoundDevice status warning: {status}")
+        ch_idx = min(input_channel_idx, indata.shape[1] - 1) if indata.ndim > 1 else 0
+        di_chunk = indata[:, ch_idx].copy() if indata.ndim > 1 else indata.copy()
+
+        if amp_mode == "vst3" and vst_manager is not None:
+            wet_stereo, _in_db, _out_db, _clipped = vst_manager.process_block(di_chunk, actual_stream_sr)
+            if monitor_enabled:
+                scaled = wet_stereo * monitor_volume
+                if outdata.ndim > 1 and outdata.shape[1] >= 2:
+                    outdata[:, 0] = scaled[:, 0]
+                    outdata[:, 1] = scaled[:, 1]
+                    if outdata.shape[1] > 2:
+                        outdata[:, 2:] = 0
+                elif outdata.ndim > 1:
+                    outdata[:, 0] = 0.5 * (scaled[:, 0] + scaled[:, 1])
+                else:
+                    outdata[:] = 0.5 * (scaled[:, 0] + scaled[:, 1])
+            else:
+                outdata.fill(0)
+            loop.call_soon_threadsafe(push_audio, di_chunk, wet_stereo)
         else:
-            outdata.fill(0)
+            peak = float(np.max(np.abs(di_chunk))) if di_chunk.size > 0 else 0.0
+            rms = float(np.sqrt(np.mean(np.square(di_chunk, dtype=np.float32)))) if di_chunk.size > 0 else 0.0
+            db = max(-60.0, min(0.0, round(20.0 * math.log10(rms), 1))) if rms > 1e-6 else -60.0
+            vst_manager.in_db = db
+            vst_manager.out_db = db
+            vst_manager.clipped = peak > 0.99
+            if amp_mode == "off" and monitor_enabled:
+                scaled = di_chunk * monitor_volume
+                if outdata.ndim > 1:
+                    outdata[:, 0] = scaled
+                    if outdata.shape[1] >= 2:
+                        outdata[:, 1] = scaled
+                    if outdata.shape[1] > 2:
+                        outdata[:, 2:] = 0
+                else:
+                    outdata[:] = scaled
+            else:
+                outdata.fill(0)
+            loop.call_soon_threadsafe(push_audio, di_chunk, None)
 
     bin_width = sample_rate / buffer_size
     min_freq = 30.0
@@ -415,14 +542,16 @@ async def audio_broadcaster(device_idx, host, port, sample_rate, buffer_size, se
 
     async def ws_handler(websocket):
         nonlocal A_matrix, AtA_matrix, ref_pitch_val, monitor_enabled, monitor_volume, current_device_id, sample_rate
-        nonlocal is_asio_recording, recorded_audio_chunks, sens_thr, browser_rec_streaming
+        nonlocal is_asio_recording, recorded_audio_chunks, recorded_wet_chunks, sens_thr, browser_rec_streaming
+        nonlocal amp_mode, input_channel_idx, asio_block_size, rec_source
         logger.info(f"Client connected from {websocket.remote_address}")
         connected_clients.add(websocket)
 
         try:
             await websocket.send(await get_device_payload())
+            await websocket.send(get_vst_payload())
         except Exception as e:
-            logger.error(f"Error sending device payload: {e}")
+            logger.error(f"Error sending device/vst payload: {e}")
 
         try:
             async for message in websocket:
@@ -451,6 +580,7 @@ async def audio_broadcaster(device_idx, host, port, sample_rate, buffer_size, se
                             logger.info(f"Updated sensitivity threshold to {sens_thr}")
                     elif msg_type == "get_asio_devices":
                         await websocket.send(await get_device_payload())
+                        await websocket.send(get_vst_payload())
                     elif msg_type == "select_asio_device":
                         raw_id = data.get("device_id")
                         if isinstance(raw_id, bool) or not isinstance(raw_id, (int, str)):
@@ -467,6 +597,7 @@ async def audio_broadcaster(device_idx, host, port, sample_rate, buffer_size, se
                     elif msg_type == "start_asio_recording":
                         is_asio_recording = True
                         recorded_audio_chunks = []
+                        recorded_wet_chunks = []
                         logger.info("Started ASIO studio lossless recording")
                         for c in list(connected_clients):
                             try:
@@ -475,18 +606,32 @@ async def audio_broadcaster(device_idx, host, port, sample_rate, buffer_size, se
                                 pass
                     elif msg_type == "stop_asio_recording":
                         is_asio_recording = False
-                        chunks_to_save = list(recorded_audio_chunks)
+                        di_to_save = list(recorded_audio_chunks)
+                        wet_to_save = list(recorded_wet_chunks)
                         recorded_audio_chunks = []
-                        logger.info(f"Stopped ASIO recording ({len(chunks_to_save)} chunks)")
-                        if chunks_to_save:
+                        recorded_wet_chunks = []
+                        logger.info(f"Stopped ASIO recording (di={len(di_to_save)}, wet={len(wet_to_save)} chunks)")
+                        if di_to_save:
                             try:
                                 rec_dir = get_recordings_dir()
                                 ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-                                fname = os.path.join(rec_dir, f"ASIO_Take_{ts}.wav")
-                                duration = await asyncio.to_thread(_save_wav_sync, fname, chunks_to_save, sample_rate)
+                                saved_files = []
+                                duration = 0.0
+                                has_wet = (amp_mode == "vst3" and len(wet_to_save) > 0)
+                                if has_wet and rec_source in ("both", "wet"):
+                                    wet_fname = os.path.join(rec_dir, f"ASIO_AmpWet_{ts}.wav")
+                                    duration = await asyncio.to_thread(_save_wav_sync, wet_fname, wet_to_save, int(actual_stream_sr), 2)
+                                    saved_files.append(os.path.abspath(wet_fname))
+                                if (not has_wet) or rec_source in ("both", "di"):
+                                    di_prefix = "ASIO_CleanDI" if has_wet else "ASIO_Take"
+                                    di_fname = os.path.join(rec_dir, f"{di_prefix}_{ts}.wav")
+                                    di_dur = await asyncio.to_thread(_save_wav_sync, di_fname, di_to_save, int(actual_stream_sr), 1)
+                                    duration = duration or di_dur
+                                    saved_files.append(os.path.abspath(di_fname))
                                 payload = json.dumps({
                                     "type": "asio_recording_saved",
-                                    "filename": os.path.abspath(fname),
+                                    "filename": saved_files[0] if saved_files else "",
+                                    "files": saved_files,
                                     "duration": duration
                                 })
                                 for c in list(connected_clients):
@@ -496,6 +641,73 @@ async def audio_broadcaster(device_idx, host, port, sample_rate, buffer_size, se
                                         pass
                             except Exception as rec_err:
                                 logger.error(f"Error saving ASIO recording: {rec_err}")
+                    elif msg_type == "vst_get_state":
+                        await websocket.send(get_vst_payload())
+                    elif msg_type == "vst_rescan":
+                        await asyncio.to_thread(vst_manager.rescan)
+                        await broadcast_vst_state()
+                    elif msg_type == "vst_set_mode":
+                        new_mode = str(data.get("mode", "off"))
+                        if new_mode in ("off", "vst3", "external") and new_mode != amp_mode:
+                            prev_mode = amp_mode
+                            amp_mode = new_mode
+                            if new_mode != "vst3":
+                                vst_manager.request_close_editor()
+                            if (prev_mode == "external") != (new_mode == "external"):
+                                stream_restart_event.set()
+                            await broadcast_vst_state()
+                    elif msg_type == "vst_load_plugin":
+                        req_path = str(data.get("path", ""))
+                        if vst_manager.request_load_plugin(req_path):
+                            if amp_mode == "external":
+                                amp_mode = "vst3"
+                                stream_restart_event.set()
+                            elif amp_mode == "off":
+                                amp_mode = "vst3"
+                            await broadcast_vst_state()
+                        else:
+                            await websocket.send(get_vst_payload())
+                    elif msg_type == "vst_open_editor":
+                        vst_manager.request_open_editor()
+                        await broadcast_vst_state()
+                    elif msg_type == "vst_close_editor":
+                        vst_manager.request_close_editor()
+                        await broadcast_vst_state()
+                    elif msg_type == "vst_set_bypass":
+                        vst_manager.set_bypass(bool(data.get("enabled", False)))
+                        await broadcast_vst_state()
+                    elif msg_type == "vst_set_hw":
+                        need_restart = False
+                        if "input_channel" in data:
+                            ch = int(data.get("input_channel", 0))
+                            if 0 <= ch < 32 and ch != input_channel_idx:
+                                input_channel_idx = ch
+                                need_restart = True
+                        if "block_size" in data:
+                            bs = int(data.get("block_size", 128))
+                            if bs in (64, 128, 256, 512) and bs != asio_block_size:
+                                asio_block_size = bs
+                                need_restart = True
+                        if "rec_source" in data:
+                            rs = str(data.get("rec_source", "both"))
+                            if rs in ("both", "wet", "di"):
+                                rec_source = rs
+                        if need_restart:
+                            stream_restart_event.set()
+                        await broadcast_vst_state()
+                    elif msg_type == "vst_snapshot":
+                        act = str(data.get("action", "load"))
+                        slot = str(data.get("slot", ""))
+                        if act == "save":
+                            vst_manager.request_save_snapshot(slot)
+                        elif act == "load":
+                            if amp_mode != "vst3":
+                                prev_mode = amp_mode
+                                amp_mode = "vst3"
+                                if prev_mode == "external":
+                                    stream_restart_event.set()
+                            vst_manager.request_load_snapshot(slot)
+                        await broadcast_vst_state()
                 except Exception as e:
                     logger.error(f"Error handling websocket message: {e}")
         except websockets.exceptions.ConnectionClosed:
@@ -567,62 +779,103 @@ async def audio_broadcaster(device_idx, host, port, sample_rate, buffer_size, se
         last_stream_err = None
 
         def input_only_callback(indata, frames, time_info, status):
+            nonlocal last_status_warn_t
             if status:
-                logger.warning(f"SoundDevice status warning: {status}")
-            chunk = indata[:, 0].copy() if indata.ndim > 1 else indata.copy()
-            loop.call_soon_threadsafe(push_audio, chunk)
+                now_t = time.monotonic()
+                if now_t - last_status_warn_t >= 5.0:
+                    last_status_warn_t = now_t
+                    logger.warning(f"SoundDevice status warning: {status}")
+            ch_idx = min(input_channel_idx, indata.shape[1] - 1) if indata.ndim > 1 else 0
+            di_chunk = indata[:, ch_idx].copy() if indata.ndim > 1 else indata.copy()
+            if amp_mode == "vst3" and is_asio_recording and vst_manager is not None:
+                wet_stereo, _in_db, _out_db, _clipped = vst_manager.process_block(di_chunk, actual_stream_sr)
+                loop.call_soon_threadsafe(push_audio, di_chunk, wet_stereo)
+            else:
+                peak = float(np.max(np.abs(di_chunk))) if di_chunk.size > 0 else 0.0
+                rms = float(np.sqrt(np.mean(np.square(di_chunk, dtype=np.float32)))) if di_chunk.size > 0 else 0.0
+                db = max(-60.0, min(0.0, round(20.0 * math.log10(rms), 1))) if rms > 1e-6 else -60.0
+                vst_manager.in_db = db
+                vst_manager.out_db = db
+                vst_manager.clipped = peak > 0.99
+                loop.call_soon_threadsafe(push_audio, di_chunk, None)
+
+        in_ch_count = max(1, min(max_in, input_channel_idx + 1))
+        out_ch_count = 2 if max_out >= 2 else 1
+        host_apis = sd.query_hostapis()
+        dev_api_name = host_apis[device_info['hostapi']]['name'] if 'hostapi' in device_info else ""
+        is_dev_asio = "ASIO" in dev_api_name.upper() or "ASIO" in str(device_info.get('name', '')).upper()
+        effective_blocksize = asio_block_size if is_dev_asio else max(asio_block_size, 512)
 
         for test_sr in candidate_srs:
-            # 1. Try Duplex Stream if output channels exist on this device
-            if max_out > 0:
+            actual_stream_sr = float(test_sr)
+            # 1. Try Duplex Stream when NOT in external standalone coexistence mode
+            if max_out > 0 and amp_mode != "external":
                 try:
                     stream = sd.Stream(
                         device=current_device_id,
-                        channels=(1, 1),
+                        channels=(in_ch_count, out_ch_count),
                         samplerate=test_sr,
-                        blocksize=512,
+                        blocksize=effective_blocksize,
                         dtype='float32',
                         callback=sd_callback
                     )
                     opened_sr = test_sr
-                    logger.info(f"Opened duplex stream on device #{current_device_id} at {opened_sr}Hz")
+                    logger.info(f"Opened duplex stream ({in_ch_count}in/{out_ch_count}out, bs={effective_blocksize}) on #{current_device_id} at {opened_sr}Hz")
                     break
                 except Exception as duplex_e:
                     logger.debug(f"Duplex open failed on #{current_device_id} at {test_sr}Hz: {duplex_e}")
+                    try:
+                        stream = sd.Stream(
+                            device=current_device_id,
+                            channels=(1, 1),
+                            samplerate=test_sr,
+                            blocksize=effective_blocksize,
+                            dtype='float32',
+                            callback=sd_callback
+                        )
+                        opened_sr = test_sr
+                        logger.info(f"Opened mono duplex stream (bs={effective_blocksize}) on #{current_device_id} at {opened_sr}Hz")
+                        break
+                    except Exception as duplex_mono_e:
+                        logger.debug(f"Mono duplex fallback failed: {duplex_mono_e}")
 
-            # 2. Try InputStream (Mono input)
+            # 2. Try InputStream (External standalone coexistence OR input-only device)
             try:
                 stream = sd.InputStream(
                     device=current_device_id,
-                    channels=1,
+                    channels=in_ch_count,
                     samplerate=test_sr,
-                    blocksize=512,
+                    blocksize=effective_blocksize,
                     dtype='float32',
                     callback=input_only_callback
                 )
                 opened_sr = test_sr
-                logger.info(f"Opened input stream on device #{current_device_id} at {opened_sr}Hz")
+                logger.info(f"Opened input-only stream ({in_ch_count}ch, bs={effective_blocksize}, mode={amp_mode}) on #{current_device_id} at {opened_sr}Hz")
                 break
             except Exception as in_e:
-                logger.debug(f"InputStream open failed on #{current_device_id} at {test_sr}Hz: {in_e}")
+                logger.debug(f"InputStream ({in_ch_count}ch) failed on #{current_device_id} at {test_sr}Hz: {in_e}")
                 last_stream_err = in_e
 
-            # 3. Fallback: Try stereo input if device requires 2 channels
-            if max_in >= 2:
+            # 3. Fallback: Try 1ch or 2ch input if requested channel count was rejected
+            for fb_ch in (1, 2):
+                if fb_ch == in_ch_count or fb_ch > max_in:
+                    continue
                 try:
                     stream = sd.InputStream(
                         device=current_device_id,
-                        channels=2,
+                        channels=fb_ch,
                         samplerate=test_sr,
-                        blocksize=512,
+                        blocksize=effective_blocksize,
                         dtype='float32',
                         callback=input_only_callback
                     )
                     opened_sr = test_sr
-                    logger.info(f"Opened stereo input stream on device #{current_device_id} at {opened_sr}Hz")
+                    logger.info(f"Opened fallback {fb_ch}ch input stream on #{current_device_id} at {opened_sr}Hz")
                     break
                 except Exception as in2_e:
                     last_stream_err = in2_e
+            if stream is not None:
+                break
 
         if stream is None:
             logger.error(f"Failed to open stream on device #{current_device_id} with tested rates {candidate_srs}: {last_stream_err}")
@@ -639,6 +892,7 @@ async def audio_broadcaster(device_idx, host, port, sample_rate, buffer_size, se
             continue
 
         actual_sr = int(stream.samplerate)
+        actual_stream_sr = float(actual_sr)
         if actual_sr != sample_rate:
             logger.info(f"Sample rate adapted: {sample_rate}Hz -> {actual_sr}Hz for device #{current_device_id}")
             sample_rate = actual_sr
@@ -648,9 +902,11 @@ async def audio_broadcaster(device_idx, host, port, sample_rate, buffer_size, se
             A_matrix, AtA_matrix = precompute_A(sample_rate, buffer_size, ref_pitch_val)
 
         payload_dev = await get_device_payload()
+        payload_vst = get_vst_payload()
         for client in list(connected_clients):
             try:
                 await client.send(payload_dev)
+                await client.send(payload_vst)
                 await client.send(json.dumps({
                     "type": "asio_stream_started",
                     "device_id": current_device_id,
@@ -716,7 +972,13 @@ async def audio_broadcaster(device_idx, host, port, sample_rate, buffer_size, se
                     "notes": notes,
                     "rms": float(rms),
                     "chroma": chroma,
-                    "sample_rate": sample_rate
+                    "sample_rate": sample_rate,
+                    "amp_meter": {
+                        "in_db": float(round(vst_manager.in_db, 1)),
+                        "out_db": float(round(vst_manager.out_db, 1)),
+                        "clip": bool(vst_manager.clipped),
+                        "mode": amp_mode,
+                    },
                 }
                 if monitor_enabled or browser_rec_streaming:
                     payload_data["pcm"] = np.round(new_chunk, 4).tolist()
@@ -750,19 +1012,33 @@ def main():
         list_devices()
         sys.exit(0)
             
+    vst_manager = VSTHostManager()
+    stop_event = threading.Event()
+
+    def _run_audio():
+        try:
+            asyncio.run(audio_broadcaster(
+                device_idx=args.device,
+                host=args.host,
+                port=args.port,
+                sample_rate=args.sr,
+                buffer_size=args.buffer,
+                sens_thr=args.sens,
+                vst_manager=vst_manager
+            ))
+        except Exception as e:
+            logger.error(f"Fatal server crash: {e}")
+        finally:
+            stop_event.set()
+
+    audio_thread = threading.Thread(target=_run_audio, daemon=True)
+    audio_thread.start()
+
     try:
-        asyncio.run(audio_broadcaster(
-            device_idx=args.device,
-            host=args.host,
-            port=args.port,
-            sample_rate=args.sr,
-            buffer_size=args.buffer,
-            sens_thr=args.sens
-        ))
+        vst_manager.run_main_thread_loop(stop_event)
     except KeyboardInterrupt:
+        stop_event.set()
         logger.info("Server stopped by keyboard interrupt.")
-    except Exception as e:
-        logger.error(f"Fatal server crash: {e}")
 
 if __name__ == "__main__":
     main()
