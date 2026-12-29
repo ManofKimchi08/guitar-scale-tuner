@@ -3,7 +3,7 @@
 **실제 일렉트릭 기타와 베이스 기타 소리를 실시간으로 듣고 반응하는 초저지연 지판 스케일 가이드, 리듬 게임 & 스마트 운지 트레이너**
 
 [![Live Web App](https://img.shields.io/badge/Live%20Web%20App-%EB%AC%B4%EC%84%A4%EC%B9%98%20%EC%9B%B9%20%EC%8B%A4%ED%96%89-38bdf8?style=flat&logo=googlechrome&logoColor=white)](https://manofkimchi08.github.io/guitar-scale-tuner/)
-[![Release](https://img.shields.io/badge/Release-v2.7.0-blue.svg)](https://github.com/ManofKimchi08/guitar-scale-tuner/releases)
+[![Release](https://img.shields.io/badge/Release-v2.7.1-blue.svg)](https://github.com/ManofKimchi08/guitar-scale-tuner/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Web%20%7C%20Windows-brightgreen.svg)](https://manofkimchi08.github.io/guitar-scale-tuner/)
 
@@ -32,10 +32,10 @@
 
 ---
 
-## 🌟 핵심 기능 소개 (v2.7.0)
+## 🌟 핵심 기능 소개 (v2.7.1)
 
-### 0-E. 🎸 24프렛 1:1 mm 루시어 3D 스트랫/어쿠스틱 엔진, 다각도 크롬 헤드머신, X-Ray 손, VST3 앰프 랙 & 모노크롬 스튜디오 UI (v2.7.0 신규)
-- **24프렛 WebGL2 3D 기타 엔진 (`src/fretboard_3d_gl.js`)**: `SCALE_MM = 648.0` 1:1 mm 루시어 비례로 **스트랫캐스터**(`electric`) 및 **OM 어쿠스틱**(`acoustic`) 바디를 **24프렛**(`Box 5` `17~24F`, `FACGCE` 튜닝, `0..12F` 3D 카포 바, 4현 베이스)으로 구현했으며, CAD 교정 스트랫 헤드스톡과 다각도 3D 실드 다이캐스트 크롬 헤드머신(`_buildTuningMachine3D` + 스튜디오 반사 크롬 셰이더)을 탑재했습니다.
+### 0-E. 🎸 24프렛 1:1 mm 루시어 3D Custom 24 일렉/어쿠스틱 엔진, 오리지널 부티크 헤드스톡, 다각도 크롬 헤드머신, X-Ray 손, VST3 앰프 랙 & 모노크롬 스튜디오 UI (v2.7.1 업데이트)
+- **24프렛 WebGL2 3D 기타 엔진 (`src/fretboard_3d_gl.js`)**: `SCALE_MM = 648.0` 1:1 mm 루시어 비례로 **Custom 24 일렉**(`electric`, v2.7.1 오리지널 부티크 6-in-line 헤드스톡 적용) 및 **OM 어쿠스틱**(`acoustic`) 바디를 **24프렛**(`Box 5` `17~24F`, `FACGCE` 튜닝, `0..12F` 3D 카포 바, 4현 베이스)으로 구현했으며, 다각도 3D 실드 다이캐스트 크롬 헤드머신(`_buildTuningMachine3D` + 스튜디오 반사 크롬 셰이더)을 탑재했습니다.
 - **Depth-Prepass 단일 레이어 3D X-Ray 손 & 메이플 지판 고대비 발광**: 손가락 겹침 없는 반투명 X-Ray 손(`0%~100%`, 기본 `60%`), 빠른 순환 버튼(`#btnHandOpacity`)과 슬라이더(`#handOpacitySlider`), 눌린 프렛/줄 뱃지(`4D`, `6E`), 메이플 지판 전용 **일렉트릭 로열 블루** 활성 줄 발광을 지원합니다.
 - **Guitar Rig 7 & AmpliTube 5 VST3 앰프 랙 호스팅 (`vst_host.py` · `pedalboard==0.9.26`)**: Split Signal Chain으로 피치 검출은 Clean DI에 유지하면서 Wet 모니터링/녹음을 지원하며, `#vstAmpPopover` 랙 UI 및 외부 스탠드얼론 앰프 공존 모드를 제공합니다.
 - **모노크롬 스튜디오 UI & 콘텐츠 팩 확장 (`src/content_pack.js`)**: `48px` 단일 탑바, 플로팅 스테이지 바, 하단 하모니·이론 도크, 4탭 스튜디오 드로어와 **22종 스케일/모드/아르페지오**, **17+ 코드 타입**, **13종 백킹 잼 진행**, **16종 시그니처 릭**, **10분 일일 루틴**을 탑재했습니다.
@@ -119,7 +119,7 @@
 3. **하이브리드 ASIO 브릿지 모드 (선택)**: 상단 입력 장치에서 **`⚡ ASIO`**를 선택하면 내 PC의 로컬 ASIO 브릿지 실행 여부를 자동 진단합니다. 미설치 시 스마트 안내 팝오버가 열려 초저지연 브릿지(`.exe`)를 설치하거나 원클릭으로 브라우저 마이크로 전환해 연주할 수 있습니다.
 
 ### 방법 A: Windows 로컬 패키지 실행
-1. [Releases 페이지](https://github.com/ManofKimchi08/guitar-scale-tuner/releases)에서 최신 `GuitarScaleTuner-v2.7.0-windows-x64.zip`과 `SHA256SUMS.txt`를 다운로드해 해시 검증 후 압축을 해제하거나 저장소를 클론합니다. ([보안 검증 가이드](SECURITY.md))
+1. [Releases 페이지](https://github.com/ManofKimchi08/guitar-scale-tuner/releases)에서 최신 `GuitarScaleTuner-v2.7.1-windows-x64.zip`과 `SHA256SUMS.txt`를 다운로드해 해시 검증 후 압축을 해제하거나 저장소를 클론합니다. ([보안 검증 가이드](SECURITY.md))
 2. 폴더 안의 **`GuitarScaleTuner.exe`** (또는 `Run_GuitarScaleTuner.bat`)를 더블클릭하면 파이썬 설치 없이 즉시 실행됩니다.
 
 ### 방법 B: 파이썬 소스 코드로 실행

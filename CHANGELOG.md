@@ -4,6 +4,22 @@
 
 ---
 
+## 🎸 [v2.7.1] - 오리지널 부티크 Custom 24 일렉기타 헤드스톡 리디자인 & 상표 표기 정비 (2026-12-29)
+
+### 📌 개요
+펜더(Fender) 사의 상표 헤드스톡 형상과 명확히 구분되도록 **오리지널 부티크 6-in-line 헤드스톡 실루엣**으로 재설계하고, UI 내 `"Strat"` / `"Stratocaster"` 표기를 `"Electric"` / `"Custom 24"`로 정비한 패치 릴리즈입니다.
+
+### 📸 주요 화면 미리보기
+| 🎸 오리지널 부티크 Custom 24 헤드스톡 & 24프렛 3D 뷰 |
+| :---: |
+| ![Custom 24 Electric Guitar with Original Boutique 6-in-Line Headstock](docs/screenshots/screenshot_main.png) |
+
+### 🛠️ 주요 변경사항
+* **🎸 오리지널 부티크 6-in-line 헤드스톡 윤곽 (`src/fretboard_3d_gl.js`)**: 큰 원형 볼(`R = 26.2 mm`), 깊게 파인 트레블 스크롤 목, 뾰족한 하단 트레블 후크를 제거하고 슬림한 테이퍼 앞단과 완만한 S-리턴 곡선으로 재설계했습니다. (CNC 스쿠프 이음새, 직선 줄 당김, 6현/4현 베이스 헤드머신 여유 공간 유지)
+* **🏷️ UI 상표 표기 정리 (`index.html`, `src/i18n.js`)**: 영문 버튼 라벨(`Strat` → `Electric`) 및 전체 3개 국어 바디 모델명(`Stratocaster` → `Custom 24`)을 정비했습니다.
+
+---
+
 ## 🎸 [v2.7.0] - 24프렛 1:1 mm 루시어 3D 스트랫/어쿠스틱 엔진, 다각도 3D 크롬 헤드머신, X-Ray 손 투명도, VST3 앰프 랙 & 모노크롬 스튜디오 UI (2026-12-29)
 
 ### 📌 개요

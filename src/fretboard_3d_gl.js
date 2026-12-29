@@ -3,7 +3,7 @@
    Ported from Guitar Video Tracking (648.0 mm scale, 24-fret ready)
    & 100% Opaque Realistic-Skin Hand (WebGL2, zero ES imports, zero innerHTML).
    Models:
-   - Electric: Fender Stratocaster (6-in-line scoop headstock, asymmetric
+   - Electric: Custom 24 double-cutaway (original boutique 6-in-line scoop headstock, asymmetric
      double cutaway, 3-ply pickguard, 3 single-coils, tremolo bridge)
    - Acoustic: OM Venetian-Cutaway (angled 11° 3+3 headstock, 3.0 mm inset
      Sitka spruce top, rosette/soundhole, teardrop guard, ebony belly bridge)
@@ -1793,7 +1793,7 @@ void main() {
     }
 
     /**
-     * Model A: Fender Stratocaster (adapted cleanly for 24F xEndMm = 491.5 mm & 4-string Bass)
+     * Model A: Original Boutique Custom-24 Electric Guitar (adapted cleanly for 24F xEndMm = 491.5 mm & 4-string Bass)
      * Y < 0 (-Y) = bass side (in-line tuners & long upper strap horn)
      * Y > 0 (+Y) = treble side (headstock scroll & deep lower cutaway)
      */
@@ -1826,7 +1826,7 @@ void main() {
 
       // 1. Seamless C1-Continuous Curved CNC Scoop, Rounded Neck-Volute Back & Walnut Teardrop Plug (-3.4 .. -26.0 mm)
       const zPegTop = -6.8;
-      const zPegBot = -20.8; // Exact 14.0 mm Fender headstock thickness
+      const zPegBot = -20.8; // Exact 14.0 mm electric headstock thickness
       const xScoopStart = -3.4;
       const xScoopEnd = -26.0;
       const scoopLen = xScoopStart - xScoopEnd; // 22.6 mm
@@ -1940,33 +1940,29 @@ void main() {
         m.ellipsoid(pBore, 1.65 * MM, 1.65 * MM, 0.35 * MM, 5, 10, [0.02, 0.02, 0.02], 6.0);
       }
 
-      // 2. Analytical CAD-Accurate Fender Stratocaster Peghead Contour (-24.4 .. -181.2 mm)
+      // 2. Original Boutique 6-in-Line Peghead Contour (-24.4 .. -174.5 mm)
+      // Tapered forward apex & low-profile treble return (distinct from Fender round-ball/hook silhouette).
       // Base edge sits 1.6 mm under the scoop end (-26.0 mm) so the scoop covers the bevel cleanly with zero seam.
       const hsPts = [[-24.4, -32.2], [-26.0, -32.7]];
       // 2a. Rounded bass shoulder (-26.0 -> -39.0 mm)
       pushCubic2D(hsPts, [-26.0, -32.7], [-30.5, -35.2], [-35.2, -35.3], [-39.0, -34.2], 6);
-      // 2b. Laser-straight +16.6 deg bass tuner edge (-39.0 -> -162.5 mm)
+      // 2b. Straight +16.6 deg bass tuner edge (-39.0 -> -158.0 mm)
+      const xRailEnd = -158.0;
+      const yRailEnd = -34.2 + (-39.0 - xRailEnd) * Math.tan((16.6 * Math.PI) / 180); // ~ +1.28 mm
       for (let i = 1; i <= 8; i++) {
         const f = i / 8;
-        hsPts.push([-39.0 + (-162.5 - (-39.0)) * f, -34.2 + (2.62 - (-34.2)) * f]);
+        hsPts.push([-39.0 + (xRailEnd - (-39.0)) * f, -34.2 + (yRailEnd - (-34.2)) * f]);
       }
-      // 2c. True circular upper ball (Cx=-155.0, Cy=+27.7, R=26.2 mm)
-      const ballCx = -155.0, ballCy = 27.7, ballR = 26.2;
-      const aStart = (253.4 * Math.PI) / 180;
-      const aEnd = (22.0 * Math.PI) / 180;
-      const ballSteps = 22;
-      for (let i = 1; i <= ballSteps; i++) {
-        const ang = aStart + (aEnd - aStart) * (i / ballSteps);
-        hsPts.push([ballCx + ballR * Math.cos(ang), ballCy + ballR * Math.sin(ang)]);
-      }
-      // 2d. Concave treble throat / waist
-      pushCubic2D(hsPts, [-130.71, 37.51], [-126.8, 30.8], [-120.2, 30.8], [-112.0, 32.6], 7);
-      // 2e. Long classic decal flank
-      pushCubic2D(hsPts, [-112.0, 32.6], [-92.0, 37.2], [-70.0, 42.6], [-51.5, 45.6], 8);
-      // 2f. Crisp rounded lower treble hook corner
-      pushCubic2D(hsPts, [-51.5, 45.6], [-47.6, 46.2], [-46.0, 44.8], [-44.6, 41.2], 5);
-      // 2g. Graceful S-curve return to scoop treble join (tucked 1.6 mm under scoop end)
-      pushCubic2D(hsPts, [-44.6, 41.2], [-40.5, 33.0], [-33.0, 29.2], [-26.0, 26.0], 6);
+      // 2c. Sleek tapered boutique forward apex (C1-collinear with +16.6 deg bass rail, no Fender round ball)
+      pushCubic2D(hsPts, [xRailEnd, yRailEnd], [-168.5, 4.41], [-174.8, 10.8], [-174.2, 18.6], 9);
+      // 2d. Smooth asymmetric upper crest clearing 1e / 1G tuner washer with balanced ~10 mm margin
+      pushCubic2D(hsPts, [-174.2, 18.6], [-173.5, 27.2], [-164.5, 33.6], [-151.0, 33.4], 9);
+      // 2e. Gentle contemporary treble waist (eliminates Fender's deep undercut scroll notch)
+      pushCubic2D(hsPts, [-151.0, 33.4], [-139.0, 33.2], [-128.5, 27.8], [-114.0, 28.2], 7);
+      // 2f. Subtle low-profile dorsal swell (eliminates Fender's sharp +45.6 mm lower treble hook)
+      pushCubic2D(hsPts, [-114.0, 28.2], [-99.5, 28.6], [-86.0, 35.2], [-70.0, 35.4], 7);
+      // 2g. Flowing tapered S-return to scoop treble join (tucked 1.6 mm under scoop end)
+      pushCubic2D(hsPts, [-70.0, 35.4], [-53.0, 35.6], [-38.5, 29.4], [-26.0, 26.0], 8);
       hsPts.push([-24.4, 25.6]);
 
       m.extrudeContourBeveled(
@@ -1977,7 +1973,7 @@ void main() {
         hsCol, hsSideCol, 2.0, 2.0, 1.0, 0.2
       );
 
-      // 3. Multi-Angle Sealed Die-Cast Tuning Machines (Schaller M6 / Fender American Standard)
+      // 3. Multi-Angle Sealed Die-Cast Tuning Machines (Generic Modern 6-in-Line)
       const edgeAng = (16.6 * Math.PI) / 180;
       const caEdge = Math.cos(edgeAng), saEdge = Math.sin(edgeAng);
       const txEdge = -caEdge, tyEdge = saEdge;
@@ -2035,7 +2031,7 @@ void main() {
         m.ellipsoid(ptW(xTree, yTree, -2.0), 1.7 * MM, 1.7 * MM, 0.7 * MM, 5, 8, [0.58, 0.62, 0.68], 1.0);
       }
 
-      // 4. Asymmetric Double-Cutaway Stratocaster Body (cutaway scoop cleared for 24F)
+      // 4. Asymmetric Double-Cutaway Electric Body (cutaway scoop cleared for 24F)
       const bodyCtrl = [
         [398, -28.0],
         [414, -52.0],

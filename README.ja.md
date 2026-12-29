@@ -3,7 +3,7 @@
 **エレキギター＆ベースの実音をリアルタイムで聴き取る、超低遅延フレットボード・スケールガイド、リズムゲーム＆スマート運指トレーナー**
 
 [![Live Web App](https://img.shields.io/badge/Live%20Web%20App-Try%20Without%20Install-38bdf8?style=flat&logo=googlechrome&logoColor=white)](https://manofkimchi08.github.io/guitar-scale-tuner/)
-[![Release](https://img.shields.io/badge/Release-v2.7.0-blue.svg)](https://github.com/ManofKimchi08/guitar-scale-tuner/releases)
+[![Release](https://img.shields.io/badge/Release-v2.7.1-blue.svg)](https://github.com/ManofKimchi08/guitar-scale-tuner/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Web%20%7C%20Windows-brightgreen.svg)](https://manofkimchi08.github.io/guitar-scale-tuner/)
 
@@ -32,10 +32,10 @@
 
 ---
 
-## 🌟 主な機能 (v2.7.0)
+## 🌟 主な機能 (v2.7.1)
 
-### 0-E. 🎸 24フレット 1:1 mm ルシアー3Dストラト／アコースティックエンジン、多角度クロームペグ、X-Rayハンド、VST3アンプラック＆モノクロスタジオUI (v2.7.0 新機能)
-- **24フレット WebGL2 3Dギターエンジン (`src/fretboard_3d_gl.js`)**: `SCALE_MM = 648.0` の1:1 mm比率で **ストラトキャスター**(`electric`)と **OMアコースティック**(`acoustic`)を **24フレット**(`Box 5` `17〜24F`、`FACGCE`、`0〜12F` 3Dカポ、4弦ベース)に拡張し、CAD基準ストラトヘッドと多角度3Dシールド・ダイキャスト・クロームペグ(`_buildTuningMachine3D` + 反射シェーダー)を搭載しました。
+### 0-E. 🎸 24フレット 1:1 mm ルシアー3D Custom 24 エレキ／アコースティックエンジン、オリジナルブティックヘッド、多角度クロームペグ、X-Rayハンド、VST3アンプラック＆モノクロスタジオUI (v2.7.1 更新)
+- **24フレット WebGL2 3Dギターエンジン (`src/fretboard_3d_gl.js`)**: `SCALE_MM = 648.0` の1:1 mm比率で **Custom 24 エレキ**(`electric`、v2.7.1 オリジナルブティック6-in-lineヘッド採用)と **OMアコースティック**(`acoustic`)を **24フレット**(`Box 5` `17〜24F`、`FACGCE`、`0〜12F` 3Dカポ、4弦ベース)に拡張し、多角度3Dシールド・ダイキャスト・クロームペグ(`_buildTuningMachine3D` + 反射シェーダー)を搭載しました。
 - **Depth-Prepass 単層3D X-Rayハンド＆メイプル指板高コントラスト発光**: 透明度 `0%〜100%` (既定 `60%`) の半透明ハンド、切替ボタン(`#btnHandOpacity`)／スライダー(`#handOpacitySlider`)、押弦フレット・弦バッジ、メイプル指板用の **エレクトリック・ロイヤルブルー** 弦ハイライトを追加しました。
 - **Guitar Rig 7 / AmpliTube 5 VST3アンプラック (`vst_host.py` · `pedalboard==0.9.26`)**: Split Signal ChainでClean DIピッチ検出とWetモニタリング／録音を両立し、`#vstAmpPopover` UIと外部スタンドアロンアンプ共存モードに対応します。
 - **モノクロスタジオUI＆コンテンツパック拡張 (`src/content_pack.js`)**: 1行 `48px` トップバー、フローティングステージバー、下部ハーモニー／理論ドック、4タブドロワーに加え、**22スケール／モード／アルペジオ**、**17+コード**、**13ジャム進行**、**16リック**、**10分デイリールーティン**を収録しました。
@@ -119,7 +119,7 @@
 3. **ハイブリッドASIOブリッジモード (任意)**: 上部ドロップダウンから **`⚡ ASIO`** を選ぶと、PC上のローカルASIOブリッジ(`127.0.0.1:8765`)を自動診断します。未導入の場合はスマート診断ポップオーバーが表示され、超低遅延ブリッジ(`.exe`)を導入するか、ワンクリックでブラウザ標準マイクへ切り替えてすぐ演奏できます。
 
 ### 方法 A: Windows ローカル実行ファイル
-1. [Releasesページ](https://github.com/ManofKimchi08/guitar-scale-tuner/releases)から最新の `GuitarScaleTuner-v2.7.0-windows-x64.zip` と `SHA256SUMS.txt` をダウンロードし、ハッシュ確認後に解凍するか、リポジトリをクローンします。([セキュリティガイド](SECURITY.md))
+1. [Releasesページ](https://github.com/ManofKimchi08/guitar-scale-tuner/releases)から最新の `GuitarScaleTuner-v2.7.1-windows-x64.zip` と `SHA256SUMS.txt` をダウンロードし、ハッシュ確認後に解凍するか、リポジトリをクローンします。([セキュリティガイド](SECURITY.md))
 2. フォルダ内の **`GuitarScaleTuner.exe`** (または `Run_GuitarScaleTuner.bat`) をダブルクリックするだけで、Pythonのインストールなしで即座に起動します。
 
 ### 方法 B: ソースコードから実行
