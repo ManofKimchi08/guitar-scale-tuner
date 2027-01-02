@@ -64,10 +64,11 @@
 
       <!-- Center Mode & Display Label Segmented Controls -->
       <div class="rf-center-segs">
-        <div class="chip-toggle three-way uni-mode-toggle" id="modeToggle">
+        <div class="chip-toggle four-way uni-mode-toggle" id="modeToggle">
           <div class="chip-slider" id="modeHandler"></div>
           <button type="button" class="chip-btn active" id="togglePractice" data-i18n="modePractice">연습</button>
           <button type="button" class="chip-btn" id="toggleQuiz" data-i18n="modeQuiz">퀴즈</button>
+          <button type="button" class="chip-btn" id="toggleEar" data-i18n="modeEar">청음</button>
           <button type="button" class="chip-btn" id="toggleRhythm" data-i18n="modeRhythm">리듬</button>
         </div>
 
@@ -140,6 +141,41 @@
             <span id="routineMiniDesc" class="routine-mini-desc"></span>
           </div>
           <div class="routine-stage-grid" id="routineStageGrid"></div>
+        </div>
+
+        <!-- Ear Training & Call-and-Response Dock -->
+        <div class="ear-arena-dock" id="earArenaDock" style="display: none;">
+          <div class="ear-top-row">
+            <div class="ear-title-wrap">
+              <span class="rhythm-badge ear-badge" data-i18n="earTitle">청음 & 콜 앤 리스폰스</span>
+              <span class="rhythm-sub" data-i18n="earSub">귀로 들은 음을 실제 기타로 그대로 연주하거나 지판에서 눌러 맞히세요.</span>
+            </div>
+            <div class="ear-stats-wrap">
+              <div class="rhythm-stat-pill">
+                <small data-i18n="statScore">정답</small>
+                <b id="earScoreVal">0</b>
+              </div>
+              <div class="rhythm-stat-pill combo">
+                <small data-i18n="statStreak">연속</small>
+                <b id="earStreakVal">0</b>
+              </div>
+            </div>
+          </div>
+          <div class="ear-controls-row">
+            <select id="earLevelSel" class="select-styled ear-lvl-sel" aria-label="Ear Training Level">
+              <option value="interval" data-i18n="earLvlInterval">인터벌 (2음 음정)</option>
+              <option value="phrase3" selected data-i18n="earLvlPhrase3">펜타/스케일 3음 카피</option>
+              <option value="phrase4" data-i18n="earLvlPhrase4">스케일 4음 멜로디</option>
+            </select>
+            <div id="earSlotRow" class="ear-slot-row"></div>
+            <div class="ear-btn-group">
+              <button type="button" id="btnEarReplay" class="btn-ghost-sm" data-i18n="earBtnReplay">🔊 다시 듣기</button>
+              <button type="button" id="btnEarSlow" class="btn-ghost-sm" data-i18n="earBtnSlow">🐢 천천히</button>
+              <button type="button" id="btnEarHint" class="btn-ghost-sm" data-i18n="earBtnHint">💡 힌트</button>
+              <button type="button" id="btnEarNext" class="btn-primary-action ear-next-btn" data-i18n="earBtnNext">다음 문제 →</button>
+            </div>
+          </div>
+          <div id="earStatusTxt" class="ear-status-txt is-listen" data-i18n="earStatusListen">들려주는 프레이즈를 잘 들어보세요...</div>
         </div>
 
         <!-- Integrated On-Fretboard Rhythm Header Dock -->
@@ -348,6 +384,16 @@
               <button type="button" class="stage-wood-btn" data-wood="maple" data-i18n="woodMaple">Maple</button>
             </div>
 
+            <button type="button" id="btnToggleStats" class="rf-coach-toggle-pill rf-stats-pill" title="연습 성장 리포트 · 잔디 · 취약 프렛 통계">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="6" y1="20" x2="6" y2="12"/>
+                <line x1="12" y1="20" x2="12" y2="6"/>
+                <line x1="18" y1="20" x2="18" y2="10"/>
+              </svg>
+              <span data-i18n="btnStatsStage">통계</span>
+              <span id="statsStreakBadge" class="rf-routine-badge">0d</span>
+            </button>
+
             <button type="button" id="btnToggleRoutine" class="rf-coach-toggle-pill rf-routine-pill" title="오늘의 10분 루틴 및 단계별 코스">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M9 11l3 3L22 4"/>
@@ -537,11 +583,12 @@
       <button id="btnCloseDrawer" class="btn-close-drawer" aria-label="Close">✕</button>
     </div>
 
-    <!-- 4-Tab Segmented Navigation -->
+    <!-- 5-Tab Segmented Navigation -->
     <div class="drawer-tabs" id="drawerTabs" role="tablist">
       <button type="button" class="drawer-tab-btn" data-dtab="tuner" data-i18n="dtabTuner">튜너</button>
       <button type="button" class="drawer-tab-btn" data-dtab="jam" data-i18n="dtabJam">잼 · 박자</button>
       <button type="button" class="drawer-tab-btn" data-dtab="record" data-i18n="dtabRecord">녹음 · 스캔</button>
+      <button type="button" class="drawer-tab-btn" data-dtab="stats" data-i18n="dtabStats">성장 · 통계</button>
       <button type="button" class="drawer-tab-btn active" data-dtab="settings" data-i18n="dtabSettings">환경설정</button>
     </div>
 
@@ -718,7 +765,10 @@
         </div>
       </section>
 
-      <!-- TAB 4: PREFERENCES & AUDIO ENGINE (Default Active) -->
+      <!-- TAB 4: PRACTICE ANALYTICS (Grass, BPM Trend, Weak-Fret Heatmap) -->
+      <section class="drawer-tab-pane" id="dtabPane_stats" data-pane="stats" style="display: none;"></section>
+
+      <!-- TAB 5: PREFERENCES & AUDIO ENGINE (Default Active) -->
       <section class="drawer-tab-pane" id="dtabPane_settings" data-pane="settings">
         <div class="settings-accordion-layout" id="accContentSettings">
           <!-- 1. Instrument, Handedness, Wood & Tuning -->
@@ -885,58 +935,58 @@
     <div class="asio-smart-popover-card">
       <div class="asio-popover-header">
         <div class="asio-popover-title-row">
-          <span id="asioPopoverTitle" class="asio-popover-title">ASIO 진단</span>
-          <span id="asioDiagBadge" class="asio-diag-badge is-missing">● 미감지</span>
+          <span id="asioPopoverTitle" class="asio-popover-title" data-i18n="asioPopTitle">ASIO 진단</span>
+          <span id="asioDiagBadge" class="asio-diag-badge is-missing" data-i18n="asioDiagMissing">● 미감지</span>
         </div>
-        <button type="button" id="btnCloseAsioPopover" class="asio-close-btn" title="닫기">✕</button>
+        <button type="button" id="btnCloseAsioPopover" class="asio-close-btn" data-i18n-title="btnClose" title="닫기">✕</button>
       </div>
 
       <div id="asioKvList" class="asio-kv-list">
         <div id="asioRowDriver" class="asio-kv-row" style="display: none;">
-          <span class="asio-kv-k">오디오 인터페이스</span>
-          <span id="asioValDriver" class="asio-kv-v ok">0개 ASIO 장치 감지</span>
+          <span class="asio-kv-k" data-i18n="asioKvInterface">오디오 인터페이스</span>
+          <span id="asioValDriver" class="asio-kv-v ok">0</span>
         </div>
         <div id="asioRowBridge" class="asio-kv-row">
-          <span id="asioLblBridge" class="asio-kv-k">로컬 브릿지</span>
-          <span id="asioValBridge" class="asio-kv-v warn">미실행 (자동 감지 중)</span>
+          <span id="asioLblBridge" class="asio-kv-k" data-i18n="asioLblBridgeMiss">로컬 브릿지</span>
+          <span id="asioValBridge" class="asio-kv-v warn" data-i18n="asioValBridgeMiss">미실행 (자동 감지 중)</span>
         </div>
         <div id="asioRowWeb" class="asio-kv-row">
-          <span id="asioLblWeb" class="asio-kv-k">웹 브라우저 마이크</span>
-          <span id="asioValWeb" class="asio-kv-v info">즉시 사용 가능</span>
+          <span id="asioLblWeb" class="asio-kv-k" data-i18n="asioLblWebMiss">웹 브라우저 마이크</span>
+          <span id="asioValWeb" class="asio-kv-v info" data-i18n="asioValWebMiss">즉시 사용 가능</span>
         </div>
       </div>
 
       <div id="asioInstallSection" class="asio-install-section">
         <div class="asio-link-row">
           <div class="asio-link-meta">
-            <span class="asio-link-title">1. ASIO Bridge 도우미</span>
-            <span class="asio-link-sub">실행 시 자동 연결</span>
+            <span class="asio-link-title" data-i18n="asioStep1Title">1. ASIO Bridge 도우미</span>
+            <span class="asio-link-sub" data-i18n="asioStep1Sub">실행 시 자동 연결</span>
           </div>
-          <a id="btnDownloadAsioBridge" class="asio-btn-primary" href="https://github.com/ManofKimchi08/guitar-scale-tuner/releases/latest" target="_blank" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer">다운로드 (.exe)</a>
+          <a id="btnDownloadAsioBridge" class="asio-btn-primary" href="https://github.com/ManofKimchi08/guitar-scale-tuner/releases/latest" target="_blank" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer" data-i18n="asioBtnDownload">다운로드 (.exe)</a>
         </div>
         <div class="asio-link-row">
           <div class="asio-link-meta">
-            <span class="asio-link-title">2. ASIO4ALL 드라이버</span>
-            <span class="asio-link-sub">전용 드라이버 없을 시(선택)</span>
+            <span class="asio-link-title" data-i18n="asioStep2Title">2. ASIO4ALL 드라이버</span>
+            <span class="asio-link-sub" data-i18n="asioStep2Sub">전용 드라이버 없을 시(선택)</span>
           </div>
-          <a id="btnOpenAsio4All" class="asio-btn-secondary" href="https://asio4all.org/" target="_blank" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer">공식 사이트</a>
+          <a id="btnOpenAsio4All" class="asio-btn-secondary" href="https://asio4all.org/" target="_blank" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer" data-i18n="asioBtnOfficial">공식 사이트</a>
         </div>
-        <div class="asio-sec-caption" id="asioSecurityNote">
+        <div class="asio-sec-caption" id="asioSecurityNote" data-i18n="asioSecNote">
           공식 도메인(github.com/ManofKimchi08 · asio4all.org)만 연결 · 외부 광고 주의 및 SHA256SUMS.txt 확인 권장
         </div>
       </div>
 
       <div class="asio-footer-bar">
         <div class="asio-footer-actions">
-          <button type="button" id="btnAsioUseWebMic" class="asio-btn-webmic">브라우저 기본 마이크로 시작 →</button>
-          <button type="button" id="btnAsioRescan" class="asio-btn-rescan">다시 스캔</button>
+          <button type="button" id="btnAsioUseWebMic" class="asio-btn-webmic" data-i18n="asioBtnStartWeb">브라우저 기본 마이크로 시작 →</button>
+          <button type="button" id="btnAsioRescan" class="asio-btn-rescan" data-i18n="asioBtnRescan">다시 스캔</button>
         </div>
         <label id="asioAutoFallbackWrap" class="asio-auto-fallback-chk">
           <input type="checkbox" id="chkAsioAutoFallback">
-          <span>다음부터 미연결 시 브라우저 마이크로 자동 시작</span>
+          <span data-i18n="asioAutoFallbackLbl">다음부터 미연결 시 브라우저 마이크로 자동 시작</span>
         </label>
         <button type="button" id="btnAsioInstallToggle" class="asio-install-toggle" style="display: none;" aria-expanded="false">
-          <span>드라이버 다운로드 · 보안 안내</span>
+          <span data-i18n="asioInstallToggleLbl">드라이버 다운로드 · 보안 안내</span>
           <span id="asioInstallChevron" class="asio-install-chevron">▾</span>
         </button>
       </div>
@@ -959,11 +1009,45 @@
         </div>
       </div>
 
-      <!-- 3-Way Studio Mode Segmented Control -->
+      <!-- 4-Way Studio Mode Segmented Control -->
       <div class="vst-mode-seg" role="tablist" aria-label="Amp Hosting Mode">
         <button type="button" class="vst-mode-btn is-active" data-vst-mode="off" data-i18n="ampModeOff">앰프 끄기</button>
+        <button type="button" class="vst-mode-btn" data-vst-mode="webamp" data-i18n="ampModeWeb">🌐 웹 앰프</button>
         <button type="button" class="vst-mode-btn" data-vst-mode="vst3" data-i18n="ampModeVst">내장 VST3</button>
         <button type="button" class="vst-mode-btn" data-vst-mode="external" data-i18n="ampModeExt">외부 앱 공존</button>
+      </div>
+
+      <!-- Built-In Zero-Install Web Audio Amp Panel -->
+      <div id="webAmpPanel" class="webamp-panel" style="display: none;">
+        <div class="vst-banner-box is-info" data-i18n="webAmpBanner">설치 없이 브라우저에서 즉시 작동하는 진공관·캐비닛·룸 리버브 시뮬레이터입니다. (피치 인식은 Clean DI 유지)</div>
+        <div class="webamp-preset-row" id="webAmpPresetRow">
+          <button type="button" class="webamp-preset-btn" data-wamp-preset="clean" data-i18n="webAmpPresetClean">Clean</button>
+          <button type="button" class="webamp-preset-btn is-active" data-wamp-preset="overdrive" data-i18n="webAmpPresetOd">Overdrive</button>
+          <button type="button" class="webamp-preset-btn" data-wamp-preset="crunch" data-i18n="webAmpPresetCrunch">Crunch</button>
+          <button type="button" class="webamp-preset-btn" data-wamp-preset="lead" data-i18n="webAmpPresetLead">Lead</button>
+        </div>
+        <div class="webamp-sliders-grid">
+          <label class="webamp-knob">
+            <span><small data-i18n="webAmpDrive">Drive</small> <b id="webAmpDriveVal">48%</b></span>
+            <input type="range" id="webAmpDrive" min="0" max="100" value="48">
+          </label>
+          <label class="webamp-knob">
+            <span><small data-i18n="webAmpTone">Tone</small> <b id="webAmpToneVal">62%</b></span>
+            <input type="range" id="webAmpTone" min="0" max="100" value="62">
+          </label>
+          <label class="webamp-knob">
+            <span><small data-i18n="webAmpReverb">Reverb</small> <b id="webAmpReverbVal">22%</b></span>
+            <input type="range" id="webAmpReverb" min="0" max="100" value="22">
+          </label>
+          <label class="webamp-knob">
+            <span><small data-i18n="webAmpLevel">Level</small> <b id="webAmpLevelVal">74%</b></span>
+            <input type="range" id="webAmpLevel" min="0" max="100" value="74">
+          </label>
+        </div>
+        <div class="webamp-footer-row">
+          <button type="button" id="btnWebAmpTest" class="vst-act-btn is-primary" data-i18n="webAmpTestBtn">🎸 톤 미리듣기</button>
+          <span class="webamp-tip" data-i18n="webAmpHeadphoneTip">🎧 스피커 하울링 방지를 위해 이어폰/헤드폰 사용을 권장합니다.</span>
+        </div>
       </div>
 
       <!-- Offline Bridge Helper (hidden once WS connected) -->
@@ -1048,6 +1132,7 @@
   <script src="src/theory.js"></script>
   <script src="src/content_pack.js"></script>
   <script src="src/fretboard_3d_gl.js"></script>
+  <script src="src/studio_features.js"></script>
   <script src="src/main.js"></script>
 </body>
 

@@ -3,7 +3,7 @@
 **エレキギター＆ベースの実音をリアルタイムで聴き取る、超低遅延フレットボード・スケールガイド、リズムゲーム＆スマート運指トレーナー**
 
 [![Live Web App](https://img.shields.io/badge/Live%20Web%20App-Try%20Without%20Install-38bdf8?style=flat&logo=googlechrome&logoColor=white)](https://manofkimchi08.github.io/guitar-scale-tuner/)
-[![Release](https://img.shields.io/badge/Release-v2.7.1-blue.svg)](https://github.com/ManofKimchi08/guitar-scale-tuner/releases)
+[![Release](https://img.shields.io/badge/Release-v2.8.0-blue.svg)](https://github.com/ManofKimchi08/guitar-scale-tuner/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Web%20%7C%20Windows-brightgreen.svg)](https://manofkimchi08.github.io/guitar-scale-tuner/)
 
@@ -32,7 +32,13 @@
 
 ---
 
-## 🌟 主な機能 (v2.7.1)
+## 🌟 主な機能 (v2.8.0)
+
+### 0-F. 👂 耳コピ（コール＆レスポンス）、🌐 内蔵Webアンプシミュレーター、📈 練習統計・草マップ・苦手フレットヒートマップ & 多言語整備 (v2.8.0 新機能)
+- **耳コピ＆コール＆レスポンス (`src/studio_features.js` · `耳コピ` モード)**: 内蔵ギターシンセで2音インターバルや3〜4音フレーズを再生し、指板上の音を隠した状態(`?`)で聴き取り・演奏して当てます。
+- **インストール不要のWeb Audioアンプ (`WebAmpEngine` · `AMP / VST3 RACK`)**: `4×`オーバーサンプリング・チューブドライブ、3バンドキャビネットフィルター、ステレオルームリバーブ、4プリセット(`Clean / Overdrive / Crunch / Lead`)、試聴リフ＆LEDメーターをブラウザのみで動作させます（音程検出は Clean DI 維持）。
+- **練習成長レポート (`成長・統計` タブ)**: 12週間草マップ、BPM推移グラフ、`0–24F` 苦手フレットヒートマップ、指別精度バー、苦手ポジション集中練習ジャンプ、JSONバックアップに対応します。
+- **多言語・依存関係・ドキュメント整備**: ASIO診断ポップオーバー完全翻訳、Python依存パッケージ(`numpy 2.6.0`, `sounddevice 0.5.6`, `websockets 17.4`)とGitHub Actions更新、不要SVG参照整理、技術文書・動作環境表を反映しました。
 
 ### 0-E. 🎸 24フレット 1:1 mm ルシアー3D Custom 24 エレキ／アコースティックエンジン、オリジナルブティックヘッド、多角度クロームペグ、X-Rayハンド、VST3アンプラック＆モノクロスタジオUI (v2.7.1 更新)
 - **24フレット WebGL2 3Dギターエンジン (`src/fretboard_3d_gl.js`)**: `SCALE_MM = 648.0` の1:1 mm比率で **Custom 24 エレキ**(`electric`、v2.7.1 オリジナルブティック6-in-lineヘッド採用)と **OMアコースティック**(`acoustic`)を **24フレット**(`Box 5` `17〜24F`、`FACGCE`、`0〜12F` 3Dカポ、4弦ベース)に拡張し、多角度3Dシールド・ダイキャスト・クロームペグ(`_buildTuningMachine3D` + 反射シェーダー)を搭載しました。
@@ -119,7 +125,7 @@
 3. **ハイブリッドASIOブリッジモード (任意)**: 上部ドロップダウンから **`⚡ ASIO`** を選ぶと、PC上のローカルASIOブリッジ(`127.0.0.1:8765`)を自動診断します。未導入の場合はスマート診断ポップオーバーが表示され、超低遅延ブリッジ(`.exe`)を導入するか、ワンクリックでブラウザ標準マイクへ切り替えてすぐ演奏できます。
 
 ### 方法 A: Windows ローカル実行ファイル
-1. [Releasesページ](https://github.com/ManofKimchi08/guitar-scale-tuner/releases)から最新の `GuitarScaleTuner-v2.7.1-windows-x64.zip` と `SHA256SUMS.txt` をダウンロードし、ハッシュ確認後に解凍するか、リポジトリをクローンします。([セキュリティガイド](SECURITY.md))
+1. [Releasesページ](https://github.com/ManofKimchi08/guitar-scale-tuner/releases)から最新の `GuitarScaleTuner-v2.8.0-windows-x64.zip` と `SHA256SUMS.txt` をダウンロードし、ハッシュ確認後に解凍するか、リポジトリをクローンします。([セキュリティガイド](SECURITY.md))
 2. フォルダ内の **`GuitarScaleTuner.exe`** (または `Run_GuitarScaleTuner.bat`) をダブルクリックするだけで、Pythonのインストールなしで即座に起動します。
 
 ### 方法 B: ソースコードから実行
@@ -129,6 +135,19 @@ cd guitar-scale-tuner
 pip install -r requirements.txt
 python GuitarScaleTuner.py
 ```
+
+---
+
+## 💻 推奨動作環境 (System Requirements)
+
+| 項目 | 最小環境（Webマイク / 基本3D練習） | 推奨環境（ASIO低遅延 + 60fps 3D） | VST3アンプラック推奨（Guitar Rig 7 / AmpliTube 5） |
+| :--- | :--- | :--- | :--- |
+| **OS** | Windows 10 (64-bit), macOS 11+, Linux *(Web)* | **Windows 10 / 11 (64-bit)** | **Windows 10 / 11 (64-bit 最新)** |
+| **CPU** | デュアルコア 2.0GHz+ (Intel 6世代 / Ryzen 1000) | **クアッドコア+** (i5 8世代+ / Ryzen 5 3000+ / M1+) | **6コア+, AVX2必須** (i5 10世代+ / Ryzen 5 5600+) |
+| **RAM** | **4 GB** | **8 GB** | **16 GB以上** |
+| **GPU** | **WebGL 2.0** 内蔵GPU (HD 520 / UHD 620) | Intel Iris Xe / AMD Radeon 内蔵以上 | 専用GPU または最新内蔵GPU |
+| **ストレージ** | インストール不要 *(Web)* / **150 MB** *(デスクトップ)* | **SSD 500 MB+** *(WAV録音含む)* | **NVMe SSD** *(VST3ライブラリ別途)* |
+| **ブラウザ** | 最新 Chrome / Edge / Firefox / Safari | **Chrome 110+ / Edge 110+** *(ハードウェアアクセラON)* | **最新 Chrome / Edge** *(ハードウェアアクセラON)* |
 
 ---
 

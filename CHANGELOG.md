@@ -4,6 +4,24 @@
 
 ---
 
+## 👂 [v2.8.0] - 청음(콜 앤 리스폰스), 내장 웹 오디오 앰프, 연습 성장 통계 대시보드 & 다국어·보안·CI 정비 (2027-01-02)
+
+### 📌 개요
+검수에서 확인된 **다국어 누락·의존성/CI 업그레이드·문서 최신화**를 일괄 패치하고, **청음 & 콜 앤 리스폰스 트레이닝**, **무설치 내장 Web Audio 앰프 시뮬레이터**, **연습 잔디·BPM 성장·취약 프렛 히트맵 통계 대시보드**를 추가한 메이저 업데이트입니다.
+
+### 📸 주요 화면 미리보기
+| 🎸 24프렛 Custom 24 3D 메인 뷰 & 성장 통계 스트릭 | ⚡ 영문 다국어 완비 ASIO 진단 팝오버 |
+| :---: | :---: |
+| ![Custom 24 Main View v2.8.0](docs/screenshots/screenshot_main.png) | ![Localized ASIO Popover](docs/screenshots/screenshot_asio_hybrid.png) |
+
+### 🛠️ 주요 변경사항
+* **👂 청음 & 콜 앤 리스폰스 (`src/studio_features.js`, `index.html`, `src/main.js`)**: 상단 4단 모드 토글(`연습 / 퀴즈 / 청음 / 리듬`)과 `인터벌 (2음)` · `3음 카피` · `4음 멜로디` 난이도, 자체 기타 신스 재생(`다시 듣기` / `천천히` / `힌트`), 지판 `?` 마스킹 및 실시간 피치·클릭 채점을 추가했습니다.
+* **🌐 무설치 내장 웹 오디오 앰프 (`WebAmpEngine`, `AMP / VST3 RACK`)**: `4×` 오버샘플링 진공관 드라이브, 3밴드 캐비닛 필터, 스테레오 룸 리버브, 4종 프리셋(`Clean / Overdrive / Crunch / Lead`), 리프 미리듣기 및 실시간 LED 미터를 제공합니다. (피치 검출은 Clean DI 유지)
+* **📈 연습 성장 리포트 & 취약 프렛 히트맵 (`성장 · 통계` 탭)**: 12주 연습 잔디(SVG), BPM 성장 그래프, `0~24F` 취약 프렛 히트맵, 손가락별(①~④) 정확도 막대, 취약 포지션 원클릭 드릴 이동 및 JSON 백업/불러오기/2단계 초기화(`localStorage` 자동 저장)를 추가했습니다.
+* **🔧 다국어·보안·CI·문서 정비**: ASIO 진단 팝오버 및 출력 장치 `ko / en / ja` 458키 100% 대칭화(EN/JA 한글 노출 0건), `requirements.txt`(`numpy 2.6.0`, `sounddevice 0.5.6`, `websockets 17.4`) 및 GitHub Actions 버전 업그레이드, `scripts/security_audit.py`에 `src/studio_features.js` 검증 추가, `docs/TECHNICAL_DOCUMENTATION.md` 및 `README*.md` PC 권장 사양표 반영.
+
+---
+
 ## 🎸 [v2.7.1] - 오리지널 부티크 Custom 24 일렉기타 헤드스톡 리디자인 & 상표 표기 정비 (2026-12-29)
 
 ### 📌 개요

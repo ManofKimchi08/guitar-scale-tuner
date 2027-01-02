@@ -177,6 +177,10 @@ function setLang(l) {
   rebuildTuningSel();
   rebuildDeviceDropdown();
   updateAsioStatusBadge();
+  if (typeof refreshAsioDiagnosticView === "function") refreshAsioDiagnosticView(asioBridgeAvailable);
+  if ($("outputDeviceSel") && $("outputDeviceSel").options.length > 0 && $("outputDeviceSel").options[0].value === "") {
+    $("outputDeviceSel").options[0].textContent = t("optDefaultOutput");
+  }
   listOutputDevices();
   refreshDynamic();
   if (!isJamPlaying && $("jamBarCounter")) {
@@ -187,6 +191,13 @@ function setLang(l) {
   rebuildVoicingSel();
   if (typeof syncHarmonyConsoleUI === "function") syncHarmonyConsoleUI();
   if (typeof renderVstAmpUI === "function") renderVstAmpUI();
+  if (window.StudioFeatures) {
+    if (window.StudioFeatures.ear && appMode === "ear") window.StudioFeatures.ear.renderUI();
+    if (window.StudioFeatures.stats) {
+      window.StudioFeatures.stats.updateStageBadge();
+      if (activeDrawerTab === "stats") window.StudioFeatures.stats.renderDashboard();
+    }
+  }
   drawFB();
   if (typeof updateMusicTheoryCoach === "function") updateMusicTheoryCoach(true);
 }
@@ -702,13 +713,13 @@ function updateAsioStatusBadge(state = currentAsioBadgeState) {
   pill.classList.remove("is-ok", "is-warn", "is-web");
   if (state === "ok") {
     pill.classList.add("is-ok");
-    txt.textContent = LANG === "ja" ? "ASIO 接続済" : (LANG === "en" ? "ASIO Connected" : "ASIO 연결됨");
+    txt.textContent = t("asioBadgeOk");
   } else if (state === "web") {
     pill.classList.add("is-web");
-    txt.textContent = LANG === "ja" ? "Webマイク" : (LANG === "en" ? "Web Mic Active" : "웹 마이크 사용 중");
+    txt.textContent = t("asioBadgeWeb");
   } else {
     pill.classList.add("is-warn");
-    txt.textContent = LANG === "ja" ? "ASIO 未検出" : (LANG === "en" ? "ASIO Setup" : "ASIO 미감지 · 설정");
+    txt.textContent = t("asioBadgeWarn");
   }
 }
 
@@ -735,29 +746,30 @@ function refreshAsioDiagnosticView(bridgeOk) {
     if (card) card.classList.add("is-connected");
     if (diagBadge) {
       diagBadge.className = "asio-diag-badge is-ok";
-      diagBadge.textContent = "● 연결됨";
+      diagBadge.textContent = t("asioDiagOk");
     }
     if (rowDriver) rowDriver.style.display = "flex";
     if (valDriver) {
       if (asioHwDevs.length > 0) {
         valDriver.className = "asio-kv-v ok";
-        valDriver.textContent = `${asioHwDevs.length}개 ASIO 장치 감지`;
+        const tpl = t("asioDevicesFound");
+        valDriver.textContent = window.StudioFeatures ? window.StudioFeatures.fmtTemplate(tpl, { n: asioHwDevs.length }) : tpl.replace("{n}", String(asioHwDevs.length));
       } else {
         valDriver.className = "asio-kv-v warn";
-        valDriver.textContent = "ASIO 드라이버 미감지";
+        valDriver.textContent = t("asioNoDriver");
       }
     }
-    if (lblBridge) lblBridge.textContent = "로컬 브릿지 서버";
+    if (lblBridge) lblBridge.textContent = t("asioLblBridgeOk");
     if (valBridge) {
       valBridge.className = "asio-kv-v ok";
-      valBridge.textContent = "127.0.0.1:8765 실행 중";
+      valBridge.textContent = t("asioValBridgeOk");
     }
-    if (lblWeb) lblWeb.textContent = "웹 지판 연동";
+    if (lblWeb) lblWeb.textContent = t("asioLblWebOk");
     if (valWeb) {
       valWeb.className = "asio-kv-v info";
-      valWeb.textContent = "연결 준비됨";
+      valWeb.textContent = t("asioValWebOk");
     }
-    if (btnWebMic) btnWebMic.textContent = "브라우저 기본 마이크로 전환";
+    if (btnWebMic) btnWebMic.textContent = t("asioBtnSwitchWeb");
 
     const showInstall = asioInstallExpanded !== null ? asioInstallExpanded : (asioHwDevs.length === 0);
     if (installSection) installSection.style.display = showInstall ? "block" : "none";
@@ -771,20 +783,20 @@ function refreshAsioDiagnosticView(bridgeOk) {
     if (card) card.classList.remove("is-connected");
     if (diagBadge) {
       diagBadge.className = "asio-diag-badge is-missing";
-      diagBadge.textContent = "● 미감지";
+      diagBadge.textContent = t("asioDiagMissing");
     }
     if (rowDriver) rowDriver.style.display = "none";
-    if (lblBridge) lblBridge.textContent = "로컬 브릿지";
+    if (lblBridge) lblBridge.textContent = t("asioLblBridgeMiss");
     if (valBridge) {
       valBridge.className = "asio-kv-v warn";
-      valBridge.textContent = "미실행 (자동 감지 중)";
+      valBridge.textContent = t("asioValBridgeMiss");
     }
-    if (lblWeb) lblWeb.textContent = "웹 브라우저 마이크";
+    if (lblWeb) lblWeb.textContent = t("asioLblWebMiss");
     if (valWeb) {
       valWeb.className = "asio-kv-v info";
-      valWeb.textContent = "즉시 사용 가능";
+      valWeb.textContent = t("asioValWebMiss");
     }
-    if (btnWebMic) btnWebMic.textContent = "브라우저 기본 마이크로 시작 →";
+    if (btnWebMic) btnWebMic.textContent = t("asioBtnStartWeb");
     if (installSection) installSection.style.display = "block";
     if (autoFallbackWrap) autoFallbackWrap.style.display = "inline-flex";
     if (installToggle) installToggle.style.display = "none";
@@ -904,7 +916,7 @@ function openAsioSmartPopover() {
   guardVerifiedExternalLinks();
   asioPopoverOpen = true;
   asioInstallExpanded = null;
-  if ($("btnAsioRescan")) $("btnAsioRescan").textContent = "다시 스캔";
+  if ($("btnAsioRescan")) $("btnAsioRescan").textContent = t("asioBtnRescan");
   pop.style.display = "block";
   if (sel) sel.classList.add("asio-alert-ring");
   refreshAsioDiagnosticView(asioBridgeAvailable);
@@ -1059,8 +1071,12 @@ function renderVstAmpUI() {
   const connected = !!(vstAmpState.connected || (ws && ws.readyState === WebSocket.OPEN));
 
   if (topBtn && topTxt) {
-    topBtn.classList.remove("is-off", "is-vst3", "is-external", "is-bypass");
-    if (mode === "vst3") {
+    topBtn.classList.remove("is-off", "is-webamp", "is-vst3", "is-external", "is-bypass");
+    if (mode === "webamp") {
+      topBtn.classList.add("is-webamp");
+      const pr = (window.StudioFeatures && window.StudioFeatures.webAmp) ? window.StudioFeatures.webAmp.preset.toUpperCase() : "OD";
+      topTxt.textContent = `${t("ampTopWeb")} · ${pr}`;
+    } else if (mode === "vst3") {
       topBtn.classList.add("is-vst3");
       if (vstAmpState.bypass) topBtn.classList.add("is-bypass");
       const pName = active && active.name ? active.name : t("ampTopVst");
@@ -1075,7 +1091,7 @@ function renderVstAmpUI() {
   }
 
   if (popLed) {
-    popLed.className = "vst-pop-led" + (mode === "vst3" ? " is-vst3" : (mode === "external" ? " is-external" : ""));
+    popLed.className = "vst-pop-led" + (mode === "webamp" ? " is-webamp" : (mode === "vst3" ? " is-vst3" : (mode === "external" ? " is-external" : "")));
   }
   if (subBadge) {
     const khz = Math.round((currentAsioSampleRate || 48000) / 100) / 10;
@@ -1087,8 +1103,33 @@ function renderVstAmpUI() {
     btn.classList.toggle("is-active", btn.getAttribute("data-vst-mode") === mode);
   });
 
-  if (offlineNote) offlineNote.style.display = connected ? "none" : "block";
+  const webAmpPanel = $("webAmpPanel");
+  const vstRackBody = $("vstRackBody");
+  if (webAmpPanel) webAmpPanel.style.display = (mode === "webamp") ? "flex" : "none";
+  if (vstRackBody) vstRackBody.style.display = (mode === "webamp") ? "none" : "flex";
+  if (offlineNote) offlineNote.style.display = (connected || mode === "webamp") ? "none" : "block";
   if (extBox) extBox.style.display = (mode === "external") ? "block" : "none";
+
+  if (mode === "webamp" && window.StudioFeatures && window.StudioFeatures.webAmp) {
+    const wa = window.StudioFeatures.webAmp;
+    document.querySelectorAll(".webamp-preset-btn[data-wamp-preset]").forEach(b => {
+      b.classList.toggle("is-active", b.getAttribute("data-wamp-preset") === wa.preset);
+    });
+    if ($("webAmpDrive")) $("webAmpDrive").value = String(wa.drive);
+    if ($("webAmpDriveVal")) $("webAmpDriveVal").textContent = `${wa.drive}%`;
+    if ($("webAmpTone")) $("webAmpTone").value = String(wa.tone);
+    if ($("webAmpToneVal")) $("webAmpToneVal").textContent = `${wa.tone}%`;
+    if ($("webAmpReverb")) $("webAmpReverb").value = String(wa.reverb);
+    if ($("webAmpReverbVal")) $("webAmpReverbVal").textContent = `${wa.reverb}%`;
+    if ($("webAmpLevel")) $("webAmpLevel").value = String(wa.level);
+    if ($("webAmpLevelVal")) $("webAmpLevelVal").textContent = `${wa.level}%`;
+    wa.startMeterLoop((m) => {
+      vstAmpState.meter = m;
+      if (vstPopoverOpen) updateVstMetersUI();
+    });
+  } else if (window.StudioFeatures && window.StudioFeatures.webAmp) {
+    window.StudioFeatures.webAmp.stopMeterLoop();
+  }
 
   if (errBox) {
     if (vstAmpState.error) {
@@ -1101,7 +1142,10 @@ function renderVstAmpUI() {
   }
 
   if (branch2El) {
-    if (mode === "external") {
+    if (mode === "webamp") {
+      const pr = (window.StudioFeatures && window.StudioFeatures.webAmp) ? window.StudioFeatures.webAmp.preset.toUpperCase() : "OD";
+      branch2El.textContent = `Web Amp (${pr}) → Output`;
+    } else if (mode === "external") {
       branch2El.textContent = t("ampModeExt");
     } else if (mode === "vst3" && active) {
       branch2El.textContent = vstAmpState.bypass
@@ -1232,7 +1276,9 @@ function handleIncomingVstData(data) {
   if (data.type === "vst_state") {
     vstAmpState.connected = true;
     vstAmpState.pedalboard_available = data.pedalboard_available !== false;
-    vstAmpState.mode = data.amp_mode || "off";
+    if (vstAmpState.mode !== "webamp") {
+      vstAmpState.mode = data.amp_mode || "off";
+    }
     vstAmpState.bypass = !!data.bypass;
     vstAmpState.loading = !!data.loading;
     vstAmpState.editor_open = !!data.editor_open;
@@ -2715,10 +2761,14 @@ function renderStaticFretboard() {
         : (inSpiderDrill ? Math.min(4, Math.max(1, f - spiderRhythmRange[0] + 1)) : getRecommendedFinger(s, f));
 
       const g = document.createElementNS(ns, "g");
+      const earMask = (appMode === "ear" && window.StudioFeatures && window.StudioFeatures.ear)
+        ? window.StudioFeatures.ear.shouldMaskPuck(s, f, midi, notePc, isRoot)
+        : false;
       let classes = "note-dot";
-      if (isRoot) classes += " is-root";
+      if (isRoot && !earMask) classes += " is-root";
+      if (earMask) classes += " is-ear-masked";
       const interval = pc(midi - rootPc);
-      if (currentInstrument === "bass" && interval === 7) classes += " is-fifth";
+      if (currentInstrument === "bass" && interval === 7 && !earMask) classes += " is-fifth";
 
       g.setAttribute("class", classes);
       g.setAttribute("data-midi", midi);
@@ -2770,7 +2820,8 @@ function renderStaticFretboard() {
       text.setAttribute("font-weight", "bold");
 
       let label = NOTE[notePc];
-      if (labelMode === "deg") label = DEG[interval];
+      if (earMask) label = "?";
+      else if (labelMode === "deg") label = DEG[interval];
       else if (labelMode === "finger") label = FINGER_BADGES[fingerNum] || String(fingerNum);
       text.textContent = label;
       g.appendChild(text);
@@ -4751,37 +4802,6 @@ function updateHudArcGauge(cents, isIdle = false) {
       inlineCents.style.color = col;
     }
   }
-
-  const needle = $("hudArcNeedle");
-  const pivot = $("hudArcPivot");
-  const centsTxt = $("hudArcCents");
-  if (!needle || !centsTxt) return;
-
-  if (isIdle) {
-    needle.setAttribute("x2", "58");
-    needle.setAttribute("y2", "12");
-    needle.setAttribute("stroke", "#71717a");
-    if (pivot) pivot.setAttribute("fill", "#71717a");
-    centsTxt.textContent = "0¢";
-    centsTxt.setAttribute("fill", "#71717a");
-    return;
-  }
-
-  const clamped = Math.max(-50, Math.min(50, cents));
-  const rad = ((clamped / 50) * 72 * Math.PI) / 180;
-  const x2 = (58 + 40 * Math.sin(rad)).toFixed(1);
-  const y2 = (52 - 40 * Math.cos(rad)).toFixed(1);
-  const absC = Math.abs(cents);
-  const col = absC <= 12 ? "#22c55e" : (absC <= 28 ? "#facc15" : "#ef4444");
-
-  needle.setAttribute("x2", x2);
-  needle.setAttribute("y2", y2);
-  needle.setAttribute("stroke", col);
-  if (pivot) pivot.setAttribute("fill", col);
-
-  const rounded = Math.round(cents);
-  centsTxt.textContent = `${rounded > 0 ? "+" : ""}${rounded}¢`;
-  centsTxt.setAttribute("fill", col);
 }
 
 // ---------- Update Poly & Single Note Handlers ----------
@@ -4877,49 +4897,18 @@ function updatePoly(data) {
   if (isLickChallengeActive && typeof checkLickChallengeHit === "function") {
     checkLickChallengeHit(firstMidi, cents);
   }
+  if (appMode === "ear" && window.StudioFeatures && window.StudioFeatures.ear) {
+    window.StudioFeatures.ear.onCandidateMidi(firstMidi, false);
+    if (window.StudioFeatures.stats) window.StudioFeatures.stats.recordActivity(0.12);
+    return;
+  }
+  if (window.StudioFeatures && window.StudioFeatures.stats) {
+    window.StudioFeatures.stats.recordActivity(0.08);
+  }
 
   if (quizMode) {
     const p = pc(firstMidi);
-    if (guideMode === "lick" && currentInstrument !== "bass") {
-    if (isLickChallengeActive) stopLickChallenge();
-    const lSteps = getResolvedLickSteps();
-    if (lSteps.length === 0) return;
-
-    isAutoDemoPlaying = true;
-    lickPreviewStepIdx = 0;
-    syncHarmonyConsoleUI();
-
-    const msPerBeat = 60000 / Math.max(50, lickBpm || 84);
-    let elapsedMs = 0;
-    lSteps.forEach((st, idx) => {
-      const tid = setTimeout(() => {
-        if (!isAutoDemoPlaying) return;
-        playMidiNote(st.midi);
-        lickPreviewStepIdx = idx;
-        hoveredFretNote = { s: st.s, fret: st.fret, finger: st.finger, pc: st.pc, midi: st.midi };
-        litPcs = [st.pc];
-        if ($("bigNote")) $("bigNote").textContent = NOTE[st.pc];
-        if ($("degTxt")) $("degTxt").textContent = t("degPrefix") + (DEG[pc(st.midi - rootPc)] || "");
-        if ($("hz")) $("hz").textContent = `${Math.round(midiToFreq(st.midi))}Hz`;
-        updateHudArcGauge(0, false);
-        const v = $("verdict");
-        if (v) { v.textContent = t("verdictInScale"); v.className = "verdict ok"; }
-        renderLickTracker(idx);
-        updateFretboardLit();
-      }, elapsedMs);
-      autoDemoTimers.push(tid);
-      elapsedMs += Math.round((st.beats || 0.5) * msPerBeat);
-    });
-
-    const endTid = setTimeout(() => {
-      stopAutoDemo();
-      renderLickTracker(-1);
-    }, elapsedMs + 420);
-    autoDemoTimers.push(endTid);
-    return;
-  }
-
-  if (guideMode === "chord") {
+    if (guideMode === "chord") {
     if (typeof onRoutineEvent === "function") onRoutineEvent("chord_demo", { chordTypeVal, currentVoicingIdx });
       const noteNames = activeNotes.map(n => NOTE[pc(n.midi)]).join(" · ");
       $("bigNote").textContent = noteNames || NOTE[p];
@@ -5025,48 +5014,17 @@ function update(res) {
   if (isLickChallengeActive && typeof checkLickChallengeHit === "function") {
     checkLickChallengeHit(m, cents);
   }
-
-  if (quizMode) {
-    if (guideMode === "lick" && currentInstrument !== "bass") {
-    if (isLickChallengeActive) stopLickChallenge();
-    const lSteps = getResolvedLickSteps();
-    if (lSteps.length === 0) return;
-
-    isAutoDemoPlaying = true;
-    lickPreviewStepIdx = 0;
-    syncHarmonyConsoleUI();
-
-    const msPerBeat = 60000 / Math.max(50, lickBpm || 84);
-    let elapsedMs = 0;
-    lSteps.forEach((st, idx) => {
-      const tid = setTimeout(() => {
-        if (!isAutoDemoPlaying) return;
-        playMidiNote(st.midi);
-        lickPreviewStepIdx = idx;
-        hoveredFretNote = { s: st.s, fret: st.fret, finger: st.finger, pc: st.pc, midi: st.midi };
-        litPcs = [st.pc];
-        if ($("bigNote")) $("bigNote").textContent = NOTE[st.pc];
-        if ($("degTxt")) $("degTxt").textContent = t("degPrefix") + (DEG[pc(st.midi - rootPc)] || "");
-        if ($("hz")) $("hz").textContent = `${Math.round(midiToFreq(st.midi))}Hz`;
-        updateHudArcGauge(0, false);
-        const v = $("verdict");
-        if (v) { v.textContent = t("verdictInScale"); v.className = "verdict ok"; }
-        renderLickTracker(idx);
-        updateFretboardLit();
-      }, elapsedMs);
-      autoDemoTimers.push(tid);
-      elapsedMs += Math.round((st.beats || 0.5) * msPerBeat);
-    });
-
-    const endTid = setTimeout(() => {
-      stopAutoDemo();
-      renderLickTracker(-1);
-    }, elapsedMs + 420);
-    autoDemoTimers.push(endTid);
+  if (appMode === "ear" && window.StudioFeatures && window.StudioFeatures.ear) {
+    window.StudioFeatures.ear.onCandidateMidi(m, false);
+    if (window.StudioFeatures.stats) window.StudioFeatures.stats.recordActivity(0.10);
     return;
   }
+  if (window.StudioFeatures && window.StudioFeatures.stats) {
+    window.StudioFeatures.stats.recordActivity(0.05);
+  }
 
-  if (guideMode === "chord") {
+  if (quizMode) {
+    if (guideMode === "chord") {
     if (typeof onRoutineEvent === "function") onRoutineEvent("chord_demo", { chordTypeVal, currentVoicingIdx });
       $("bigNote").textContent = NOTE[p];
       const hit = targetChordPcs.includes(p);
@@ -5152,7 +5110,7 @@ async function connect(id) {
   buf = new Float32Array(analyser.fftSize);
   source.connect(analyser);
 
-  source.connect(monitorGainNode);
+  syncWebAmpRouting();
   if (running) {
     if (raf) cancelAnimationFrame(raf);
     loop();
@@ -5329,6 +5287,7 @@ function quizSolved() {
   $("scoreEl").textContent = score; $("streakEl").textContent = streak;
   $("verdict").textContent = t("verdictOk"); $("verdict").className = "verdict ok";
   if (typeof onRoutineEvent === "function") onRoutineEvent("quiz_solved");
+  if (window.StudioFeatures && window.StudioFeatures.stats) window.StudioFeatures.stats.recordSolved();
   setTimeout(() => { if (running && quizMode) newQuiz(); }, 900);
 }
 
@@ -6182,9 +6141,30 @@ function updateToggleVisuals(toggleEl, isRightActive, leftLabelId, rightLabelId)
   if (rightL) rightL.classList.toggle("active", isRightActive);
 }
 
+function syncWebAmpRouting() {
+  if (!audioCtx) return;
+  const useWebAmp = (vstAmpState && vstAmpState.mode === "webamp");
+  if (monitorGainNode) {
+    monitorGainNode.gain.setValueAtTime((isMonitoringEnabled && !useWebAmp) ? monitorVolume : 0, audioCtx.currentTime);
+  }
+  if (window.StudioFeatures && window.StudioFeatures.webAmp) {
+    if (useWebAmp && source) {
+      window.StudioFeatures.webAmp.connectSource(source, audioCtx, isRecording ? recDestNode : null);
+    } else {
+      window.StudioFeatures.webAmp.disconnectSource();
+    }
+  }
+  if (source && monitorGainNode) {
+    try { source.disconnect(monitorGainNode); } catch (e) { }
+    if (!useWebAmp) {
+      try { source.connect(monitorGainNode); } catch (e) { }
+    }
+  }
+}
+
 function updateThreeWayToggleVisuals(toggleEl, posIdx, btnIds) {
   if (!toggleEl) return;
-  toggleEl.classList.remove("pos-0", "pos-1", "pos-2");
+  toggleEl.classList.remove("pos-0", "pos-1", "pos-2", "pos-3");
   toggleEl.classList.add(`pos-${posIdx}`);
   btnIds.forEach((id, idx) => {
     const el = $(id);
@@ -6366,6 +6346,11 @@ function completeLickChallenge() {
   updateFretboardLit();
   if (lk && typeof onRoutineEvent === "function") {
     onRoutineEvent("lick_cleared", { lickId: lk.id });
+  }
+  if (lk && window.StudioFeatures && window.StudioFeatures.stats) {
+    window.StudioFeatures.stats.recordBpmClear({ kind: "lick", label: lk.id || "lick", bpm: lickBpm || 84, acc: 100 });
+    window.StudioFeatures.stats.recordSolved();
+    if (activeDrawerTab === "stats") window.StudioFeatures.stats.renderDashboard();
   }
 }
 
@@ -7000,20 +6985,30 @@ function toggleAutoDemo() {
 
 function setAppMode(nextMode) {
   if (isAutoDemoPlaying) stopAutoDemo();
+  if (appMode === "ear" && nextMode !== "ear" && window.StudioFeatures && window.StudioFeatures.ear) {
+    window.StudioFeatures.ear.stop();
+  }
   appMode = nextMode;
   quizMode = (appMode === "quiz");
   const modeT = $("modeToggle");
-  const modeIdx = appMode === "practice" ? 0 : (appMode === "quiz" ? 1 : 2);
-  updateThreeWayToggleVisuals(modeT, modeIdx, ["togglePractice", "toggleQuiz", "toggleRhythm"]);
+  const modeIdx = appMode === "practice" ? 0 : (appMode === "quiz" ? 1 : (appMode === "ear" ? 2 : 3));
+  updateThreeWayToggleVisuals(modeT, modeIdx, ["togglePractice", "toggleQuiz", "toggleEar", "toggleRhythm"]);
 
   const quizStatsPill = $("quizStatsPill");
   if (quizStatsPill) quizStatsPill.style.display = quizMode ? "flex" : "none";
+
+  const earDock = $("earArenaDock");
+  if (earDock) earDock.style.display = (appMode === "ear") ? "flex" : "none";
 
   const rhythmPanel = $("rhythmGamePanel");
   if (rhythmPanel) rhythmPanel.style.display = (appMode === "rhythm") ? "flex" : "none";
 
   if (appMode !== "rhythm" && isRhythmPlaying) {
     stopRhythmGame();
+  }
+
+  if (appMode === "ear" && window.StudioFeatures && window.StudioFeatures.ear) {
+    window.StudioFeatures.ear.newQuestion(true);
   }
 
   syncHarmonyConsoleUI();
@@ -7026,6 +7021,7 @@ function setAppMode(nextMode) {
 
   if (!running) return;
   if (quizMode) newQuiz();
+  else if (appMode === "ear") { if ($("prompt")) $("prompt").textContent = t("earStatusYourTurn"); }
   else if ($("prompt")) $("prompt").textContent = (guideMode === "chord") ? t("promptChordHover") : t("promptPlay");
 }
 
@@ -7043,8 +7039,8 @@ function setLabelMode(nextLabelMode) {
 function initSlideToggles() {
   const modeT = $("modeToggle");
   if (modeT) {
-    const modeIdx = appMode === "practice" ? 0 : (appMode === "quiz" ? 1 : 2);
-    updateThreeWayToggleVisuals(modeT, modeIdx, ["togglePractice", "toggleQuiz", "toggleRhythm"]);
+    const modeIdx = appMode === "practice" ? 0 : (appMode === "quiz" ? 1 : (appMode === "ear" ? 2 : 3));
+    updateThreeWayToggleVisuals(modeT, modeIdx, ["togglePractice", "toggleQuiz", "toggleEar", "toggleRhythm"]);
     const quizStatsPill = $("quizStatsPill");
     if (quizStatsPill) quizStatsPill.style.display = quizMode ? "flex" : "none";
 
@@ -7052,10 +7048,11 @@ function initSlideToggles() {
       const btn = e.target.closest(".chip-btn");
       if (btn && btn.id === "togglePractice") setAppMode("practice");
       else if (btn && btn.id === "toggleQuiz") setAppMode("quiz");
+      else if (btn && btn.id === "toggleEar") setAppMode("ear");
       else if (btn && btn.id === "toggleRhythm") setAppMode("rhythm");
       else {
-        const next = appMode === "practice" ? "quiz" : (appMode === "quiz" ? "rhythm" : "practice");
-        setAppMode(next);
+        const order = ["practice", "quiz", "ear", "rhythm"];
+        setAppMode(order[(order.indexOf(appMode) + 1) % order.length]);
       }
     };
   }
@@ -7106,7 +7103,7 @@ function initSlideToggles() {
 }
 
 function switchDrawerTab(tabId) {
-  const valid = ["tuner", "jam", "record", "settings"];
+  const valid = ["tuner", "jam", "record", "stats", "settings"];
   activeDrawerTab = valid.includes(tabId) ? tabId : "settings";
   document.querySelectorAll(".drawer-tab-btn[data-dtab]").forEach(btn => {
     btn.classList.toggle("active", btn.getAttribute("data-dtab") === activeDrawerTab);
@@ -7118,6 +7115,9 @@ function switchDrawerTab(tabId) {
   });
   if (activeDrawerTab === "tuner" && typeof drawPitchCanvas === "function") {
     drawPitchCanvas();
+  }
+  if (activeDrawerTab === "stats" && window.StudioFeatures && window.StudioFeatures.stats) {
+    window.StudioFeatures.stats.renderDashboard();
   }
 }
 
@@ -8488,6 +8488,17 @@ function finishRhythmGame() {
   if (typeof onRoutineEvent === "function") {
     onRoutineEvent("rhythm_finished", { accPct, drill: rhythmDrillId, scaleId, bpm: rhythmBpm });
   }
+  if (window.StudioFeatures && window.StudioFeatures.stats) {
+    const st = window.StudioFeatures.stats;
+    rhythmChart.forEach(n => {
+      st.recordAttempt({ s: n.s, fret: n.fret, finger: n.finger, ok: n.status !== "miss" });
+    });
+    if (accPct >= 70) {
+      st.recordBpmClear({ kind: "rhythm", label: `${rhythmDrillId} (${rhythmBoxId})`, bpm: rhythmBpm, acc: accPct });
+    }
+    st.recordSolved();
+    if (activeDrawerTab === "stats") st.renderDashboard();
+  }
 }
 
 function bindEvents() {
@@ -8960,9 +8971,86 @@ function bindEvents() {
   document.querySelectorAll(".vst-mode-btn[data-vst-mode]").forEach(btn => {
     btn.addEventListener("click", () => {
       const m = btn.getAttribute("data-vst-mode");
+      if (m === "webamp") {
+        vstAmpState.mode = "webamp";
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          sendVstWsCommand({ type: "vst_set_mode", mode: "off" });
+        }
+        try { ensureAudioCtx(); } catch (e) { }
+        syncWebAmpRouting();
+        renderVstAmpUI();
+        return;
+      }
+      vstAmpState.mode = m;
+      syncWebAmpRouting();
+      renderVstAmpUI();
       sendVstWsCommand({ type: "vst_set_mode", mode: m });
     });
   });
+  // Built-in Web Audio Amp controls
+  document.querySelectorAll(".webamp-preset-btn[data-wamp-preset]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (!window.StudioFeatures || !window.StudioFeatures.webAmp) return;
+      window.StudioFeatures.webAmp.setPreset(btn.getAttribute("data-wamp-preset"));
+      renderVstAmpUI();
+    });
+  });
+  [["webAmpDrive", "drive", "webAmpDriveVal"], ["webAmpTone", "tone", "webAmpToneVal"], ["webAmpReverb", "reverb", "webAmpReverbVal"], ["webAmpLevel", "level", "webAmpLevelVal"]].forEach(([id, key, valId]) => {
+    if ($(id)) {
+      $(id).oninput = e => {
+        if (!window.StudioFeatures || !window.StudioFeatures.webAmp) return;
+        const v = parseInt(e.target.value, 10) || 0;
+        window.StudioFeatures.webAmp.setParam(key, v);
+        if ($(valId)) $(valId).textContent = `${v}%`;
+      };
+    }
+  });
+  if ($("btnWebAmpTest")) {
+    $("btnWebAmpTest").onclick = () => {
+      try { ensureAudioCtx(); } catch (e) { return; }
+      if (window.StudioFeatures && window.StudioFeatures.webAmp) {
+        window.StudioFeatures.webAmp.auditionRiff(audioCtx, rootPc);
+      }
+    };
+  }
+  // Stage Stats pill opens Drawer directly on Stats tab
+  if ($("btnToggleStats")) {
+    $("btnToggleStats").onclick = () => {
+      switchDrawerTab("stats");
+      const sd = $("sideDrawer");
+      const bd = $("sideDrawerBackdrop");
+      if (sd) sd.classList.add("open");
+      if (bd) bd.classList.add("open");
+    };
+  }
+  // Ear Training controls
+  if ($("earLevelSel")) {
+    $("earLevelSel").onchange = e => {
+      if (window.StudioFeatures && window.StudioFeatures.ear) {
+        window.StudioFeatures.ear.setLevel(e.target.value);
+      }
+    };
+  }
+  if ($("btnEarReplay")) {
+    $("btnEarReplay").onclick = () => {
+      if (window.StudioFeatures && window.StudioFeatures.ear) window.StudioFeatures.ear.playCall(false);
+    };
+  }
+  if ($("btnEarSlow")) {
+    $("btnEarSlow").onclick = () => {
+      if (window.StudioFeatures && window.StudioFeatures.ear) window.StudioFeatures.ear.playCall(true);
+    };
+  }
+  if ($("btnEarHint")) {
+    $("btnEarHint").onclick = () => {
+      if (window.StudioFeatures && window.StudioFeatures.ear) window.StudioFeatures.ear.revealHint();
+    };
+  }
+  if ($("btnEarNext")) {
+    $("btnEarNext").onclick = () => {
+      if (window.StudioFeatures && window.StudioFeatures.ear) window.StudioFeatures.ear.newQuestion(true);
+    };
+  }
   document.querySelectorAll(".vst-snap-btn[data-snap-slot]").forEach(btn => {
     const slot = btn.getAttribute("data-snap-slot");
     btn.addEventListener("click", () => {
@@ -9005,8 +9093,8 @@ function bindEvents() {
         if (btn) {
           btn.textContent = "연결됨";
           setTimeout(() => {
-            if ($("btnAsioRescan") && $("btnAsioRescan").textContent === "연결됨") {
-              $("btnAsioRescan").textContent = "다시 스캔";
+            if ($("btnAsioRescan") && $("btnAsioRescan").textContent === t("asioDiagOk")) {
+              $("btnAsioRescan").textContent = t("asioBtnRescan");
             }
           }, 1500);
         }
@@ -9015,7 +9103,7 @@ function bindEvents() {
         }
       } else {
         updateAsioStatusBadge("warn");
-        if (btn) btn.textContent = "다시 스캔";
+        if (btn) btn.textContent = t("asioBtnRescan");
       }
     };
   }
@@ -9154,6 +9242,11 @@ function bindEvents() {
       const dot = e.target.closest(".note-dot");
       if (dot) {
         const midi = parseInt(dot.getAttribute("data-midi"), 10);
+        if (appMode === "ear" && window.StudioFeatures && window.StudioFeatures.ear) {
+          window.StudioFeatures.ear.onCandidateMidi(midi, true);
+          playMidiNote(midi);
+          return;
+        }
         playMidiNote(midi);
         if (isRhythmPlaying) {
           checkRhythmHit([{ f: midiToFreq(midi), midi }], midiToFreq(midi), midi, 0);
@@ -9350,6 +9443,49 @@ bindEvents();
 syncGuitarBodyUI();
 syncHandOpacityUI();
 initWebGL3DEngine();
+if (window.StudioFeatures) {
+  window.StudioFeatures.stats.init({
+    t: (k) => t(k),
+    get numStrings() { return strings.length; },
+    onDrillWeakBox: (boxId) => {
+      rhythmBoxId = boxId;
+      if ($("rhythmBoxSel")) $("rhythmBoxSel").value = boxId;
+      const sd = $("sideDrawer");
+      const bd = $("sideDrawerBackdrop");
+      if (sd) sd.classList.remove("open");
+      if (bd) bd.classList.remove("open");
+      setAppMode("rhythm");
+    }
+  });
+  window.StudioFeatures.ear.bindContext({
+    t: (k) => t(k),
+    noteNames: NOTE,
+    degNames: DEG,
+    get strings() { return strings; },
+    get frets() { return (typeof fretboardGeom !== "undefined" && fretboardGeom && fretboardGeom.frets) ? fretboardGeom.frets : 24; },
+    get rootPc() { return rootPc; },
+    get scaleIntervals() { return SCALES[scaleId] || [0, 3, 5, 7, 10]; },
+    get boxMin() {
+      const b = practiceBoxId === "all" ? "box1" : practiceBoxId;
+      return getFretBoxRange(b)[0];
+    },
+    get boxMax() {
+      const b = practiceBoxId === "all" ? "box1" : practiceBoxId;
+      return getFretBoxRange(b)[1];
+    },
+    getFinger: (s, f) => getRecommendedFinger(s, f),
+    get useWebAmp() { return !!(vstAmpState && vstAmpState.mode === "webamp"); },
+    ensureAudio: () => { try { ensureAudioCtx(); return audioCtx; } catch (e) { return null; } },
+    isActive: () => appMode === "ear",
+    onStateChange: () => { drawFB(); },
+    onSolved: (steps) => {
+      if (typeof onRoutineEvent === "function") onRoutineEvent("quiz_solved");
+      if (steps && steps.length > 0 && $("bigNote")) {
+        $("bigNote").textContent = NOTE[steps[steps.length - 1].pc];
+      }
+    }
+  });
+}
 initDeviceSel();
 listOutputDevices();
 drawFB();
@@ -9375,6 +9511,20 @@ function handleHashRoute() {
   }
   if (hash.includes("rhythm")) {
     setAppMode("rhythm");
+  } else if (hash.includes("ear")) {
+    setAppMode("ear");
+  }
+  if (hash.includes("webamp")) {
+    vstAmpState.mode = "webamp";
+    renderVstAmpUI();
+    setTimeout(() => { openVstAmpPopover(); }, 100);
+  }
+  if (hash.includes("stats")) {
+    const drawer = $("sideDrawer");
+    const backdrop = $("sideDrawerBackdrop");
+    if (drawer) drawer.classList.add("open");
+    if (backdrop) backdrop.classList.add("open");
+    switchDrawerTab("stats");
   }
   if (hash.includes("finger")) {
     setLabelMode("finger");

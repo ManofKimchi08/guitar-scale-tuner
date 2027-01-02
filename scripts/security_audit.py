@@ -180,6 +180,19 @@ def check_fretboard_3d_gl_js() -> None:
     ok("src/fretboard_3d_gl.js passed URL, dynamic code, and zero-innerHTML checks")
 
 
+def check_studio_features_js() -> None:
+    sf_path = REPO_ROOT / "src" / "studio_features.js"
+    if not sf_path.exists():
+        fail("Missing src/studio_features.js")
+        return
+    text = sf_path.read_text(encoding="utf-8")
+    check_allowed_urls(sf_path, text)
+    for forbidden in ("eval(", "new Function(", "document.write(", ".innerHTML"):
+        if forbidden in text:
+            fail(f"Forbidden pattern `{forbidden}` found in src/studio_features.js")
+    ok("src/studio_features.js passed URL, dynamic code, and zero-innerHTML checks")
+
+
 def check_python_backend() -> None:
     py_files = [
         REPO_ROOT / "GuitarScaleTuner.py",
@@ -230,6 +243,7 @@ def main() -> int:
     check_theory_js()
     check_content_pack_js()
     check_fretboard_3d_gl_js()
+    check_studio_features_js()
     check_python_backend()
     check_pinned_requirements()
     if failures:

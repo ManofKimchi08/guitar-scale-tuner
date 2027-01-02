@@ -1,6 +1,12 @@
 # 📖 Guitar Scale Tuner - 기술 명세서 & 시스템 아키텍처 (Technical Documentation)
 
-본 문서는 **Guitar Scale Tuner (Scales, heard.) v2.5.2**의 전체 소프트웨어 구조, 오디오 신호 처리(DSP) 알고리즘, 적응형 샘플레이트 협상 시스템, 3-Tier 레코딩 엔진, 광각 3D 원근·줌/패닝 지판 엔진·3D 입체 손바닥 및 Catmull-Rom 튜브 기반 IK 왼손 아치 코치·하이브리드 ASIO 진단 아키텍처, 그리고 다중 보안 방어 및 공급망 패키징 기법을 기술적으로 상세히 서술한 엔지니어링 명세서입니다.
+본 문서는 **Guitar Scale Tuner (Scales, heard.) v2.8.0**의 전체 소프트웨어 구조, 오디오 신호 처리(DSP) 알고리즘, 적응형 샘플레이트 협상 시스템, **24프렛 1:1 mm WebGL2 3D 기타/X-Ray 손 엔진(`src/fretboard_3d_gl.js`)**, **이중 앰프 Split Signal Chain (`vst_host.py` VST3 + `WebAmpEngine` Web Audio 앰프 시뮬레이터)**, **청음(Call & Response) 트레이너(`EarTrainer`)**, **로컬 성장 통계 엔진(`PracticeAnalytics`)**, 3-Tier 레코딩 스튜디오, 그리고 다중 보안 방어 및 공급망 패키징 기법을 상세히 서술한 엔지니어링 명세서입니다.
+
+> **v2.8.0 아키텍처 요약 (`src/studio_features.js` · `src/fretboard_3d_gl.js` · `vst_host.py`)**
+> - **WebGL2 3D 루시어 기타 & Depth-Prepass X-Ray 손 (`src/fretboard_3d_gl.js`)**: `SCALE_MM = 648.0` 1:1 mm 비례로 Custom 24 일렉(오리지널 부티크 6-in-line 헤드스톡, 다각도 크롬 실드 다이캐스트 헤드머신) 및 OM 어쿠스틱 24프렛 바디를 절차적 메시로 렌더링하고, Premultiplied depth-prepass로 `0%~100%` 단일 레이어 반투명 X-Ray 손을 합성합니다.
+> - **이중 앰프 Split Signal Chain**: 피치 검출은 항상 Clean DI 신호를 사용해 지연을 최소화하면서, 데스크톱 환경에서는 `pedalboard==0.9.26` 기반 **VST3 앰프 랙(`vst_host.py`)**을, 무설치 웹 환경에서는 **4× 오버샘플링 웨이브쉐이퍼 + 3밴드 캐비닛 필터 + 스테레오 룸 리버브(`WebAmpEngine`)**를 구동합니다.
+> - **청음 & 콜 앤 리스폰스 (`EarTrainer`)**: 스케일/박스 범위 내에서 2음 인터벌 또는 3·4음 멜로디 프레이즈를 자체 기타 신스로 재생하고, 지판 힌트를 가린 상태에서 실시간 피치/클릭 입력으로 채점합니다.
+> - **성장 통계 & 취약 프렛 히트맵 (`PracticeAnalytics`)**: `localStorage` 기반 12주 연습 잔디, BPM 성장 추이 차트, `strings × 25` 프렛 에러 히트맵, 손가락별 정확도 막대, 취약 포지션 원클릭 드릴 이동 및 JSON 백업/복원을 순수 DOM + SVG(Zero `.innerHTML`)로 제공합니다.
 
 ---
 

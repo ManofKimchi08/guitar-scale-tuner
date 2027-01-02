@@ -3,13 +3,13 @@
 A powerful, ultra low-latency fretboard **scale guide, rhythm game & ergonomic fingering trainer** in the browser and desktop that **listens to your real electric & bass guitar** in real-time.
 
 [![Live Web App](https://img.shields.io/badge/Live%20Web%20App-Try%20Without%20Install-38bdf8?style=flat&logo=googlechrome&logoColor=white)](https://manofkimchi08.github.io/guitar-scale-tuner/)
-[![Release](https://img.shields.io/badge/Release-v2.7.1-blue.svg)](https://github.com/ManofKimchi08/guitar-scale-tuner/releases)
+[![Release](https://img.shields.io/badge/Release-v2.8.0-blue.svg)](https://github.com/ManofKimchi08/guitar-scale-tuner/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Web%20%7C%20Windows-brightgreen.svg)](https://manofkimchi08.github.io/guitar-scale-tuner/)
 
 > 🌐 **Live Web App (No Install)**: **[https://manofkimchi08.github.io/guitar-scale-tuner/](https://manofkimchi08.github.io/guitar-scale-tuner/)**  
 > 🗣️ **Language / 언어 / 言語**: **[🇺🇸 English](README.md)** | **[🇰🇷 한국어 전문 (Korean)](README.ko.md)** | **[🇯🇵 日本語全文 (Japanese)](README.ja.md)**  
-> 🔽 **In-Page Quick Jump**: [🇺🇸 English](#-key-features-v271) · [🇰🇷 한국어 설명](#-한국어-설명-korean-overview) · [🇯🇵 日本語説明](#-日本語説明-japanese-overview) · [🔒 Security](SECURITY.md)
+> 🔽 **In-Page Quick Jump**: [🇺🇸 English](#-key-features-v280) · [🇰🇷 한국어 설명](#-한국어-설명-korean-overview) · [🇯🇵 日本語説明](#-日本語説明-japanese-overview) · [🔒 Security](SECURITY.md)
 
 ---
 
@@ -33,7 +33,13 @@ A powerful, ultra low-latency fretboard **scale guide, rhythm game & ergonomic f
 
 ---
 
-## 🌟 Key Features (v2.7.1)
+## 🌟 Key Features (v2.8.0)
+
+### 0-F. 👂 Ear Training, 🌐 Built-In Web Audio Amp, 📈 Practice Analytics & Full `ko/en/ja` Audit Polish (New in v2.8.0)
+- **Ear Training & Call-and-Response (`src/studio_features.js` · `Ear` Mode)**: Plays 2-note intervals or 3/4-note scale phrases through a built-in guitar synth, masks unrevealed fretboard pucks (`?`), supports replay/slow/contour hints, and grades live guitar or fretboard click echoes in real time.
+- **Zero-Install Built-In Web Audio Amp (`WebAmpEngine` inside `AMP / VST3 RACK`)**: Instant browser-side tube overdrive (`4×` oversampled `WaveShaperNode`), 3-band cabinet voicing, procedural stereo room reverb, and 4 presets (`Clean / Overdrive / Crunch / Lead`) with audition riff & live LED meters while keeping pitch detection on Clean DI.
+- **Practice Analytics Dashboard (`Stats` Drawer Tab & Stage Streak Pill)**: Local `localStorage`-backed 12-week practice grass heatmap, BPM progress trend chart, `0–24F` weak-fret heatmap, `①–④` finger accuracy bars, one-click weak-position drill jump, and JSON backup/restore.
+- **Full `ko / en / ja` Localization & Maintenance Polish**: Completed ASIO diagnostic popover translations (0 hardcoded Korean leaks in EN/JA), upgraded pinned Python dependencies (`numpy 2.6.0`, `sounddevice 0.5.6`, `websockets 17.4`) & GitHub Actions workflows, cleaned dead SVG lookups, and refreshed technical docs/screenshots.
 
 ### 0-E. 🎸 24-Fret 1:1 mm Luthier 3D Custom 24 Electric / Acoustic Engine, Original Boutique 6-in-Line Headstock, Multi-Angle Chrome Tuners, X-Ray Hand, VST3 Amp Rack & Monochrome Studio UI (Updated in v2.7.1)
 - **24-Fret WebGL2 3D Guitar Engine (`src/fretboard_3d_gl.js`)**: Rebuilt with 1:1 millimeter luthier proportions (`SCALE_MM = 648.0`) for both **Custom 24 Electric** (`electric`, featuring an original boutique 6-in-line headstock redesigned in **v2.7.1**) and **OM Venetian-Cutaway** (`acoustic`) bodies across **24 frets** (`Box 5` `17–24F`, `FACGCE` tuning, `0–12F` 3D capo, 4-string bass mode), with multi-angle 3D sealed die-cast chrome tuning machines (`_buildTuningMachine3D` + studio reflection shader).
@@ -209,7 +215,7 @@ A powerful, ultra low-latency fretboard **scale guide, rhythm game & ergonomic f
 3. **Optional Hybrid ASIO Bridge Mode**: Selecting **`⚡ ASIO`** in the top bar automatically probes for the local ASIO bridge (`ws://127.0.0.1:8765`). If not installed yet, a compact Smart ASIO Diagnostic Dock opens right below the selector so you can either download the helper `.exe` for ultra-low-latency polyphonic detection or switch right back to your browser microphone with one click.
 
 ### Option A: Windows One-Click Executable
-1. Download and extract the latest release archive (`GuitarScaleTuner-v2.7.1-windows-x64.zip`) from [Releases](https://github.com/ManofKimchi08/guitar-scale-tuner/releases), verify `SHA256SUMS.txt`, or clone the repository.
+1. Download and extract the latest release archive (`GuitarScaleTuner-v2.8.0-windows-x64.zip`) from [Releases](https://github.com/ManofKimchi08/guitar-scale-tuner/releases), verify `SHA256SUMS.txt`, or clone the repository.
 2. Double-click **`GuitarScaleTuner.exe`** (or `Run_GuitarScaleTuner.bat`) in the root folder. No Python installation required!
 
 ### Option B: Run from Source
@@ -219,6 +225,19 @@ cd guitar-scale-tuner
 pip install -r requirements.txt
 python GuitarScaleTuner.py
 ```
+
+---
+
+## 💻 System Requirements
+
+| Component | Minimum (Web Mic / 3D Practice) | Recommended (ASIO Low-Latency + 60fps 3D) | VST3 Amp Rack (Guitar Rig 7 / AmpliTube 5) |
+| :--- | :--- | :--- | :--- |
+| **OS** | Windows 10 (64-bit), macOS 11+, Linux *(Web)* | **Windows 10 / 11 (64-bit)** | **Windows 10 / 11 (64-bit, latest)** |
+| **CPU** | Dual-core 2.0 GHz+ (Intel 6th / Ryzen 1000) | **Quad-core+** (Intel i5 8th+ / Ryzen 5 3000+ / M1+) | **6-core+, AVX2** (Intel i5 10th+ / Ryzen 5 5600+) |
+| **RAM** | **4 GB** | **8 GB** | **16 GB+** |
+| **GPU** | **WebGL 2.0** integrated (Intel HD 520 / UHD 620) | Intel Iris Xe / AMD Radeon integrated+ | Dedicated or modern integrated GPU |
+| **Storage** | No install *(Web)* / **150 MB** *(Desktop)* | **500 MB+ SSD** *(for lossless WAV recordings)* | **NVMe SSD** *(excl. VST3 libraries)* |
+| **Browser** | Modern Chrome / Edge / Firefox / Safari | **Chrome 110+ / Edge 110+** *(Hardware Accel ON)* | **Latest Chrome / Edge** *(Hardware Accel ON)* |
 
 ---
 

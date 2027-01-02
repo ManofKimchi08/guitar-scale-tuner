@@ -518,6 +518,14 @@ body {
   transform: translateX(200%);
 }
 
+.chip-toggle.four-way .chip-slider {
+  width: calc(25% - 1.5px);
+}
+.chip-toggle.four-way.pos-0 .chip-slider { transform: translateX(0%); }
+.chip-toggle.four-way.pos-1 .chip-slider { transform: translateX(100%); }
+.chip-toggle.four-way.pos-2 .chip-slider { transform: translateX(200%); }
+.chip-toggle.four-way.pos-3 .chip-slider { transform: translateX(300%); }
+
 .chip-btn {
   position: relative;
   z-index: 1;
@@ -4039,7 +4047,7 @@ body {
 
 .drawer-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 3px;
   margin: 0 18px 14px;
   padding: 3px;
@@ -4812,7 +4820,7 @@ body {
 
 .vst-mode-seg {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
   padding: 3px;
   background: #0d0f13;
@@ -5236,4 +5244,346 @@ body {
 
 .rf-coach-toggle-pill.is-off {
   opacity: 0.62;
+}
+
+/* ============================================================================
+   v2.8.0: Ear Training Dock, Built-In Web Audio Amp & Practice Analytics
+   ============================================================================ */
+
+/* Topbar Web Amp active pill */
+.vst-amp-capsule.is-webamp {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(14, 165, 233, 0.14);
+  color: #e0f2fe;
+}
+.vst-amp-capsule.is-webamp .vst-amp-dot {
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.85);
+}
+.vst-pop-led.is-webamp {
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.9);
+}
+
+/* Web Amp Panel inside Popover */
+.webamp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.webamp-preset-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+.webamp-preset-btn {
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid #2b313c;
+  background: #101319;
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.webamp-preset-btn:hover {
+  border-color: #475569;
+  color: #ffffff;
+}
+.webamp-preset-btn.is-active {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+.webamp-sliders-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.webamp-knob {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #0f1218;
+  border: 1px solid #232833;
+}
+.webamp-knob span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+.webamp-knob b {
+  color: #e2e8f0;
+  font-size: 10.5px;
+}
+.webamp-knob input[type="range"] {
+  width: 100%;
+  accent-color: #38bdf8;
+  height: 4px;
+  cursor: pointer;
+}
+.webamp-footer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.webamp-tip {
+  font-size: 10px;
+  color: #94a3b8;
+  line-height: 1.3;
+  flex: 1;
+}
+
+/* Ear Training & Call-and-Response Dock */
+.ear-arena-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(16, 22, 32, 0.92), rgba(11, 14, 20, 0.92));
+  border: 1px solid rgba(56, 189, 248, 0.28);
+}
+.ear-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ear-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ear-badge {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.35);
+}
+.ear-stats-wrap {
+  display: flex;
+  gap: 6px;
+}
+.ear-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ear-lvl-sel {
+  min-width: 160px;
+}
+.ear-slot-row {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.ear-slot-pill {
+  min-width: 68px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid #2b3342;
+  background: #0d1118;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+.ear-slot-pill .ear-slot-idx {
+  font-size: 9px;
+  color: #64748b;
+  letter-spacing: 0.03em;
+}
+.ear-slot-pill .ear-slot-note {
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.ear-slot-pill.is-now {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+}
+.ear-slot-pill.is-done {
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.14);
+}
+.ear-slot-pill.is-done .ear-slot-note {
+  color: #86efac;
+}
+.ear-slot-pill.is-sounding {
+  transform: translateY(-2px) scale(1.05);
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.18);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.35);
+}
+.ear-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ear-next-btn {
+  padding: 6px 12px;
+  font-size: 11.5px;
+}
+.ear-status-txt {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #94a3b8;
+  text-align: center;
+}
+.ear-status-txt.is-listen { color: #facc15; }
+.ear-status-txt.is-ok { color: #4ade80; }
+.ear-status-txt.is-miss { color: #f87171; }
+
+/* Masked fretboard pucks in Ear mode */
+.note-dot.is-ear-masked .note-cap {
+  fill: #272c38 !important;
+  stroke: #475569 !important;
+}
+.note-dot.is-ear-masked text {
+  fill: #94a3b8 !important;
+}
+
+/* Practice Analytics Dashboard inside Drawer Tab */
+.stats-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.stats-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+.stats-kpi-box {
+  padding: 8px 6px;
+  border-radius: 8px;
+  background: #0d1016;
+  border: 1px solid #222732;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.stats-kpi-lbl {
+  font-size: 10px;
+  color: #8b95a5;
+}
+.stats-kpi-val {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+.stats-kpi-box.is-emerald .stats-kpi-val { color: #4ade80; }
+.stats-kpi-box.is-sky .stats-kpi-val { color: #38bdf8; }
+.stats-card-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.stats-grass-legend {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 9.5px;
+  color: #71717a;
+}
+.grass-sw {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.stats-grass-svg,
+.stats-bpm-svg,
+.stats-fret-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin-top: 8px;
+  border-radius: 6px;
+  background: #0b0e14;
+  border: 1px solid #1e232e;
+  padding: 4px;
+}
+.stats-empty-note {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 8px;
+  background: #0d1016;
+  border: 1px dashed #2a3140;
+  font-size: 11px;
+  color: #94a3b8;
+  text-align: center;
+}
+.stats-mini-title {
+  margin-top: 10px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+.stats-finger-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+}
+.stats-fin-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+.stats-fin-badge {
+  width: 18px;
+  text-align: center;
+  color: #e2e8f0;
+}
+.stats-fin-track {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: #171c26;
+  overflow: hidden;
+}
+.stats-fin-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.stats-fin-pct {
+  width: 34px;
+  text-align: right;
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+.stats-drill-btn {
+  width: 100%;
+  margin-top: 10px;
+  font-size: 11.5px;
+}
+.stats-footer-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+.btn-ghost-sm.danger-outline {
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.35);
+}
+.btn-ghost-sm.danger-outline:hover {
+  background: rgba(239, 68, 68, 0.14);
 }
